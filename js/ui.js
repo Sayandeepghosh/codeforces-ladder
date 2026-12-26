@@ -1,4 +1,3 @@
-import { rankOf } from './lib.js';
 import { isSaved, statusOf } from './state.js';
 
 class Raw {
@@ -33,7 +32,7 @@ export const solveHref = (p, ladderId) => `#/solve/${p.contestId}/${encodeURICom
 export const nf = new Intl.NumberFormat('en-US');
 
 export const ratingBadge = (rating) =>
-  html`<span class="badge" style="--c:${rankOf(rating).color}">${rating || '?'}</span>`;
+  html`<span class="badge">${rating || '?'}</span>`;
 
 const STATUS_ICON = { solved: '✓', attempted: '~', todo: '' };
 const STATUS_LABEL = { solved: 'Solved', attempted: 'Attempted', todo: 'Not tried' };
@@ -47,7 +46,7 @@ export const saveButton = (key) => {
 };
 
 export function problemRows(list, { ladderId, showTags = false, numbered = 0 } = {}) {
-  if (!list.length) return html`<div class="empty">Nothing here. Try loosening the filters.</div>`;
+  if (!list.length) return html`<p class="quiet empty">Nothing here. Try loosening the filters.</p>`;
   return html`<ul class="rows">${list.map((p, i) => {
     const status = statusOf(p.key);
     return html`<li class="row ${status}" style="--i:${Math.min(i, 20)}">
@@ -87,8 +86,8 @@ export async function copyText(text) {
 
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = ['#d4af37', '#f7e08a', '#fff3bf', '#9c7412', '#ffffff'];
-  for (let i = 0; i < 140; i++) {
+  const colors = ['#d4af37', '#efe6cc', '#8a701f'];
+  for (let i = 0; i < 70; i++) {
     const bit = document.createElement('i');
     bit.className = 'confetti';
     bit.style.cssText = `left:${Math.random() * 100}vw;background:${colors[i % colors.length]};--x:${(Math.random() - 0.5) * 240}px;--d:${1.6 + Math.random() * 1.6}s;--delay:${Math.random() * 0.4}s`;

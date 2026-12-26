@@ -1,10 +1,10 @@
-import { RANKS, dayKey, rankOf } from './lib.js';
+import { RANKS, dayKey } from './lib.js';
 import { html } from './ui.js';
 
 const date = (t) => new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function ratingChart(history) {
-  if (!history.length) return html`<div class="empty">No rated contests yet. Your graph appears after your first one.</div>`;
+  if (!history.length) return html`<p class="quiet">No rated contests yet. Your graph appears after your first one.</p>`;
   const W = 800, H = 300, pad = { l: 42, r: 12, t: 12, b: 22 };
   const values = history.map((h) => h.newRating);
   const lo = Math.floor((Math.min(...values) - 100) / 100) * 100;
@@ -23,7 +23,7 @@ export function ratingChart(history) {
     const label = to > from && labelY - y(from) >= 13;
     if (label) labelY = y(from);
     return to > from
-      ? html`<rect x="${pad.l}" width="${W - pad.l - pad.r}" y="${y(to)}" height="${y(from) - y(to)}" fill="${rank.color}" opacity=".09"/>
+      ? html`<rect x="${pad.l}" width="${W - pad.l - pad.r}" y="${y(to)}" height="${y(from) - y(to)}" class="band" opacity="${i % 2 ? 0.07 : 0.025}"/>
              ${label && html`<text x="${pad.l - 6}" y="${y(from) + 3}" text-anchor="end">${from}</text>`}`
       : '';
   });
@@ -34,7 +34,7 @@ export function ratingChart(history) {
     <path class="chart-line" d="${line}" pathLength="1"/>
     ${history.map((h, i) => {
       const delta = h.newRating - h.oldRating;
-      return html`<circle cx="${points[i][0]}" cy="${points[i][1]}" r="4.5" fill="${rankOf(h.newRating).color}">
+      return html`<circle cx="${points[i][0]}" cy="${points[i][1]}" r="3.5">
         <title>${h.contestName}
 ${h.newRating} (${delta >= 0 ? '+' : ''}${delta}), rank ${h.rank}
 ${date(h.ratingUpdateTimeSeconds)}</title></circle>`;
@@ -58,28 +58,19 @@ export function heatmap(activity, now = new Date()) {
 }
 
 export function ratingBars(ratings) {
-  if (!ratings.length) return html`<div class="empty">Solve a rated problem to fill this in.</div>`;
+  if (!ratings.length) return html`<p class="quiet">Solve a rated problem to fill this in.</p>`;
   const max = Math.max(...ratings.map(([, n]) => n));
   return html`<div class="bars">${ratings.map(([r, n], i) => html`
     <a class="bar" style="--i:${i}" href="#/problems?min=${r}&max=${r}&status=solved" title="${n} solved at ${r}">
-      <b>${n}</b><i style="height:${(n / max) * 100}%;--c:${rankOf(r).color}"></i><span>${r}</span>
+      <b>${n}</b><i style="height:${(n / max) * 100}%"></i><span>${r}</span>
     </a>`)}</div>`;
 }
 
 export function tagBars(tags) {
-  if (!tags.length) return html`<div class="empty">No solved problems yet.</div>`;
+  if (!tags.length) return html`<p class="quiet">No solved problems yet.</p>`;
   const max = tags[0][1];
   return html`<div class="tagbars">${tags.slice(0, 10).map(([tag, n]) => html`
     <a href="#/problems?tags=${encodeURIComponent(tag)}&status=todo" title="Practise ${tag}">
       <span>${tag}</span><i><u style="width:${(n / max) * 100}%"></u></i><b>${n}</b>
     </a>`)}</div>`;
-}
-
-export function ring(fraction, label) {
-  const pct = Math.round(fraction * 100);
-  return html`<svg class="ring" viewBox="0 0 44 44" role="img" aria-label="${pct}% complete">
-    <circle cx="22" cy="22" r="18" pathLength="100"/>
-    <circle class="ring-fill" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${fraction * 100} 100"/>
-    <text x="22" y="26" text-anchor="middle">${label ?? `${pct}%`}</text>
-  </svg>`;
 }

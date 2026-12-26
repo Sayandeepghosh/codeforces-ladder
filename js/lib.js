@@ -1,20 +1,20 @@
 // Pure logic: no DOM, no network. Covered by tests/lib.test.mjs.
 
 export const RANKS = [
-  { min: -Infinity, name: 'Newbie', color: '#9ca3af' },
-  { min: 1200, name: 'Pupil', color: '#4ade80' },
-  { min: 1400, name: 'Specialist', color: '#2dd4bf' },
-  { min: 1600, name: 'Expert', color: '#60a5fa' },
-  { min: 1900, name: 'Candidate Master', color: '#d8b4fe' },
-  { min: 2100, name: 'Master', color: '#fbbf24' },
-  { min: 2300, name: 'International Master', color: '#fb923c' },
-  { min: 2400, name: 'Grandmaster', color: '#f87171' },
-  { min: 2600, name: 'International Grandmaster', color: '#ef4444' },
-  { min: 3000, name: 'Legendary Grandmaster', color: '#ff3b6b' },
+  { min: -Infinity, name: 'Newbie' },
+  { min: 1200, name: 'Pupil' },
+  { min: 1400, name: 'Specialist' },
+  { min: 1600, name: 'Expert' },
+  { min: 1900, name: 'Candidate Master' },
+  { min: 2100, name: 'Master' },
+  { min: 2300, name: 'International Master' },
+  { min: 2400, name: 'Grandmaster' },
+  { min: 2600, name: 'International Grandmaster' },
+  { min: 3000, name: 'Legendary Grandmaster' },
 ];
 
 export function rankOf(rating) {
-  if (!rating) return { name: 'Unrated', color: '#94a3b8' };
+  if (!rating) return { name: 'Unrated' };
   return RANKS.findLast((r) => rating >= r.min);
 }
 
@@ -234,25 +234,62 @@ export function targetRating(userRating) {
   return Math.min(3400, Math.max(800, Math.round(userRating / 100) * 100 + 100));
 }
 
-function hash(text) {
-  let h = 2166136261;
-  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
-
-/** Unsolved, well-tested problems near the target rating. */
-export function candidates(problems, statusOf, target) {
-  const near = problems.filter((p) =>
-    p.rating >= target && p.rating <= target + 100 && !p.tags.includes('*special') && statusOf(p.key) !== 'solved');
-  return top(near, 150);
+/** Unsolved, well-tested problem at this level, or the closest level that has one. */
+function pickAt(problems, level, exclude, rng) {
+  for (const rating of [level, level + 100, level - 100, level + 200, level - 200]) {
+    const pool = top(problems.filter((p) => p.rating === rating && !p.tags.includes('*special') && !exclude.has(p.key)), 60);
+    if (pool.length) return pickRandom(pool, rng);
+  }
+  return null;
 }
 
 export function pickRandom(list, rng = Math.random) {
   return list.length ? list[Math.floor(rng() * list.length)] : null;
 }
 
-/** Same problem all day for the same handle. */
-export function dailyProblem(problems, handle, date, target) {
-  const list = candidates(problems, () => 'todo', target);
-  return list.length ? list[hash(`${handle.toLowerCase()}|${date}`) % list.length] : null;
+export const GOALS = [
+  [1200, 'Pupil'], [1400, 'Specialist'], [1600, 'Expert'], [1900, 'Candidate Master'], [2100, 'Master'],
+  [2300, 'International Master'], [2400, 'Grandmaster'], [2600, 'International Grandmaster'], [3000, 'Legendary Grandmaster'],
+];
+
+/** Ranks still ahead. Past the last rank the goal is simply the top of the problemset. */
+export function goalsFor(rating = 0) {
+  const ahead = GOALS.filter(([r]) => r > rating);
+  return ahead.length ? ahead : [[4000, 'the top']];
 }
+
+const clampLevel = (r) => Math.min(3500, Math.max(800, r));
+const PER_LEVEL = 5;
+
+/** A personal ladder: a few problems per rating step, from where you are to just past the goal. */
+export function buildPlan(problems, solved, rating, goal, rng = Math.random, skipped = []) {
+  const from = clampLevel(Math.floor((rating || 0) / 100) * 100);
+  const to = Math.max(from, clampLevel(goal + 200));
+  const exclude = new Set([...solved, ...skipped]);
+  const keys = [];
+  for (let level = from; level <= to; level += 100) {
+    for (let i = 0; i < PER_LEVEL; i++) {
+      const p = pickAt(problems, level, exclude, rng);
+      if (!p) break;
+      exclude.add(p.key);
+      keys.push(p.key);
+    }
+  }
+  return { goal, keys, skipped };
+}
+
+/** Replaces one rung with another problem, `delta` rating points easier or harder. */
+export function swapRung(plan, index, current, problems, solved, delta, rng = Math.random) {
+  const exclude = new Set([...solved, ...plan.keys, ...plan.skipped]);
+  const next = pickAt(problems, clampLevel(current.rating + delta), exclude, rng);
+  if (!next) return plan;
+  const keys = [...plan.keys];
+  keys[index] = next.key;
+  return { ...plan, keys, skipped: [...plan.skipped, current.key].slice(-200) };
+}
+
+export const VERDICTS = {
+  OK: 'Accepted', WRONG_ANSWER: 'Wrong answer', TIME_LIMIT_EXCEEDED: 'Time limit', MEMORY_LIMIT_EXCEEDED: 'Memory limit',
+  RUNTIME_ERROR: 'Runtime error', COMPILATION_ERROR: 'Compile error', TESTING: 'Testing', CHALLENGED: 'Hacked',
+  IDLENESS_LIMIT_EXCEEDED: 'Idleness limit', PARTIAL: 'Partial', SKIPPED: 'Skipped',
+};

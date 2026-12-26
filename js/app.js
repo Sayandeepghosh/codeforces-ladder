@@ -1,23 +1,24 @@
-import { loadCatalog, loadUser, state, subscribe, toggleSaved } from './state.js';
-import { filterProblems, rankOf, sortProblems } from './lib.js';
-import { $, $$, html, mount, ratingBadge, solveHref, toast } from './ui.js';
-import * as dashboard from './views/dashboard.js';
+import { loadCatalog, loadUser, pollSubmissions, state, subscribe, toggleSaved } from './state.js';
+import { filterProblems, sortProblems } from './lib.js';
+import { $, $$, html, mount, nf, solveHref, toast } from './ui.js';
+import * as climb from './views/climb.js';
 import * as ladders from './views/ladders.js';
 import * as problems from './views/problems.js';
 import * as solve from './views/solve.js';
-import * as setup from './views/setup.js';
-import { initFx, moveInk, navigated, rendered } from './fx.js';
+import * as you from './views/you.js';
 
 const ROUTES = {
-  '': { nav: 'home', render: dashboard.render, update: dashboard.update },
+  '': { nav: 'climb', render: climb.render },
   ladders: { nav: 'ladders', render: ladders.renderList },
   ladder: { nav: 'ladders', render: ladders.renderDetail },
   problems: { nav: 'problems', render: problems.render, update: problems.update },
-  solve: { nav: 'problems', render: solve.render, update: solve.update },
-  setup: { nav: 'setup', render: setup.render, update: () => {} },
+  solve: { nav: '', render: solve.render, update: solve.update },
+  you: { nav: 'you', render: you.render },
+  setup: { nav: 'you', render: you.render },
 };
 
 const view = $('#view');
+let entering = 0;
 
 function parse() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -27,21 +28,25 @@ function parse() {
 
 function chrome() {
   $('#loading').hidden = !state.busy;
-  const rank = rankOf(state.user?.rating);
   mount($('#me'), state.user
-    ? html`<span style="color:${rank.color}">${state.user.handle}</span> ${ratingBadge(state.user.rating)}`
-    : html`<span>Set handle</span>`);
-  moveInk();
+    ? html`${state.user.handle}<b>${state.user.rating ? nf.format(state.user.rating) : ''}</b>`
+    : html`${state.handle || 'Add handle'}`);
 }
 
 function navigate() {
   const { route, args, query } = parse();
   solve.leave();
+  climb.reset();
+  delete view.dataset.sig;
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
-  navigated(view);
+  view.classList.remove('enter');
+  void view.offsetWidth; // restart the entry animation
+  view.classList.add('enter');
+  // Drop it afterwards so a background refresh does not replay the entrance.
+  clearTimeout(entering);
+  entering = setTimeout(() => view.classList.remove('enter'), 1600);
   route.render(view, args, query);
   window.scrollTo(0, 0);
-  rendered(view);
 }
 
 // Data arriving in the background refreshes the current screen in place.
@@ -52,13 +57,10 @@ function refresh(kind) {
   if (state.error && state.error !== lastError) toast(state.error, 'bad');
   lastError = state.error;
   const { route, args, query } = parse();
-  // Do not rebuild a form while someone is typing into it.
-  if (!route.update && view.contains(document.activeElement) && document.activeElement.matches('input, textarea')) return;
   (route.update || route.render)(view, args, query);
-  rendered(view);
 }
 
-/* ---------- Command palette ---------- */
+/* ---------- Search ---------- */
 const palette = $('#palette');
 const search = $('#palette-input');
 let hits = [];
@@ -69,8 +71,8 @@ function paintPalette() {
   hits = q ? sortProblems(filterProblems(state.problems, { q }, {}), 'popular').slice(0, 8) : [];
   cursor = Math.min(cursor, Math.max(0, hits.length - 1));
   mount($('#palette-results'), q && !hits.length
-    ? html`<div class="empty">No match</div>`
-    : hits.map((p, i) => html`<a href="${solveHref(p)}" class="${i === cursor ? 'active' : ''}"><span>${p.contestId}${p.index} · ${p.name}</span>${ratingBadge(p.rating)}</a>`));
+    ? html`<p class="quiet">No match</p>`
+    : hits.map((p, i) => html`<a href="${solveHref(p)}" class="${i === cursor ? 'active' : ''}"><span>${p.contestId}${p.index} ${p.name}</span><b>${p.rating || '?'}</b></a>`));
 }
 
 function openPalette() {
@@ -104,31 +106,30 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-/* ---------- Global actions ---------- */
 document.addEventListener('click', (e) => {
   const star = e.target.closest('[data-save]');
-  if (star) {
-    const on = toggleSaved(star.dataset.save);
-    star.textContent = on ? '★' : '☆';
-    star.classList.toggle('on', on);
-    star.setAttribute('aria-pressed', on);
-  }
-  const lucky = e.target.closest('[data-surprise]');
-  if (lucky) dashboard.surprise(Number(lucky.dataset.surprise));
-});
-
-$('#refresh').addEventListener('click', () => {
-  toast('Syncing with Codeforces…');
-  loadUser(true);
-  loadCatalog(true);
+  if (!star) return;
+  const on = toggleSaved(star.dataset.save);
+  star.textContent = on ? '★' : '☆';
+  star.classList.toggle('on', on);
+  star.setAttribute('aria-pressed', on);
 });
 
 window.addEventListener('hashchange', navigate);
-window.addEventListener('ll-bridge-ready', () => { if (location.hash.startsWith('#/setup')) setup.render(view); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.handle && !state.busy) loadUser(); });
+window.addEventListener('ll-bridge-ready', () => { if (parse().route.nav === 'you') you.render(view); });
+
+// Coming back from Codeforces: look for a fresh accepted solution right away.
+let polled = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !state.handle || state.busy) return;
+  if (state.synced && Date.now() - polled > 15000) {
+    polled = Date.now();
+    pollSubmissions().catch(() => {});
+  }
+  loadUser();
+});
 
 subscribe(refresh);
-initFx();
 chrome();
 navigate();
 // The profile goes first in the rate-limited queue; the catalog already has a local copy to show.

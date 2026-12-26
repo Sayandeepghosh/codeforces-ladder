@@ -15,6 +15,7 @@ export const state = {
   user: null,
   ratingHistory: [],
   submissions: [],
+  synced: false, // true once this handle's full submission history is in
   progress: { solved: new Set(), attempted: new Set() },
   saved: new Set(load('saved', [])),
   busy: 0,
@@ -113,6 +114,7 @@ function clearUser() {
   state.user = null;
   state.ratingHistory = [];
   state.submissions = [];
+  state.synced = false;
   recompute();
 }
 
@@ -128,7 +130,7 @@ export function loadUser(force = false) {
     await cached(`rating:${slot}`, HOUR, () => api('user.rating', { handle }),
       current((r) => { state.ratingHistory = r; }), force);
     await cached(`subs:${slot}`, 2 * 60e3, async () => compactSubmissions(await api('user.status', { handle })),
-      current((s) => { state.submissions = s; recompute(); }), force);
+      current((s) => { state.submissions = s; state.synced = true; recompute(); }), force);
   });
 }
 
@@ -153,7 +155,8 @@ export async function pollSubmissions() {
   if (state.handle !== handle) return [];
   const ids = new Set(latest.map((s) => s.id));
   state.submissions = [...latest, ...state.submissions.filter((s) => !ids.has(s.id))];
-  save(`subs:${handle.toLowerCase()}`, { at: Date.now(), data: state.submissions });
+  // Never cache a partial history as if it were the whole one.
+  if (state.synced) save(`subs:${handle.toLowerCase()}`, { at: Date.now(), data: state.submissions });
   recompute();
   emit();
   return latest;

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://codeforces.com; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="description" content="LazyLadder: Codeforces ladders, smart problem picks and progress tracking in one place.">
-  <meta name="theme-color" content="#050402">
-  <title>LazyLadder · Codeforces practice, without the hunting</title>
+  <meta name="description" content="LazyLadder: one Codeforces problem at a time, all the way to your next rank.">
+  <meta name="theme-color" content="#0c0a06">
+  <title>LazyLadder · Don't pick. Just climb.</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://codeforces.com" crossorigin>
-  <link rel="preload" href="vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/fraunces-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
   <link rel="modulepreload" href="js/app.js">
   <link rel="modulepreload" href="js/api.js">
@@ -19,42 +19,38 @@
   <link rel="modulepreload" href="js/lib.js">
   <link rel="modulepreload" href="js/ui.js">
   <link rel="modulepreload" href="js/charts.js">
-  <link rel="modulepreload" href="js/fx.js">
   <link rel="modulepreload" href="js/bridge.js">
   <link rel="modulepreload" href="js/statement.js">
   <link rel="modulepreload" href="js/editor.js">
-  <link rel="modulepreload" href="js/views/dashboard.js">
+  <link rel="modulepreload" href="js/views/climb.js">
   <link rel="modulepreload" href="js/views/ladders.js">
   <link rel="modulepreload" href="js/views/problems.js">
   <link rel="modulepreload" href="js/views/solve.js">
-  <link rel="modulepreload" href="js/views/setup.js">
+  <link rel="modulepreload" href="js/views/you.js">
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"><i></i><i></i><div class="dust"></div></div>
   <div id="loading" class="loading" hidden></div>
 
   <header class="topbar">
-    <a class="logo" href="#/"><img src="favicon.svg" alt="" width="30" height="30"><span>Lazy<b>Ladder</b></span></a>
+    <a class="logo" href="#/">Lazy<b>Ladder</b></a>
     <nav>
-      <span class="nav-ink" aria-hidden="true"></span>
-      <a data-nav="home" href="#/">Home</a>
+      <a data-nav="climb" href="#/">Climb</a>
       <a data-nav="ladders" href="#/ladders">Ladders</a>
       <a data-nav="problems" href="#/problems">Problems</a>
-      <a data-nav="setup" href="#/setup">Setup</a>
+      <a data-nav="you" href="#/you">You</a>
     </nav>
     <div class="actions">
-      <button class="search-btn" id="open-palette">🔍 <span>Jump to a problem</span> <kbd>Ctrl K</kbd></button>
-      <button class="icon-btn" id="refresh" title="Sync with Codeforces" aria-label="Sync with Codeforces">⟳</button>
-      <a class="me" id="me" href="#/setup"></a>
+      <button class="link" id="open-palette">Search<kbd>Ctrl K</kbd></button>
+      <a class="me" id="me" href="#/you"></a>
     </div>
   </header>
 
   <main id="view"></main>
 
-  <footer>Data from the public Codeforces API. Not affiliated with Codeforces.</footer>
+  <footer>Uses the public Codeforces API. Not affiliated with Codeforces.</footer>
 
   <dialog id="palette">
-    <input id="palette-input" placeholder="Problem name or ID…" autocomplete="off" aria-label="Search problems">
+    <input id="palette-input" placeholder="Problem name or ID" autocomplete="off" aria-label="Search problems">
     <div id="palette-results"></div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>

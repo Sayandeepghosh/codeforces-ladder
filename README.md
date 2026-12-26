@@ -1,15 +1,14 @@
 # LazyLadder
 
-Codeforces practice without hunting for problems.
+Don't pick. Just climb.
 
 **Live:** https://sayandeepghosh.github.io/codeforces-ladder/
 
-- Dashboard with rating graph, activity heatmap, streak, topic and rating breakdowns, upcoming contests
-- A2OJ-style ladders by rating, division and topic, generated from the live problemset
-- Problemset with rating, topic, status and search filters; sort by easiest, hardest, most or least solved, newest, oldest
-- One-click "give me a problem" at your level, plus a problem of the day
-- Code editor with drafts, templates, notes, timer and live verdicts
-- `Ctrl K` or `/` to jump to any problem
+- **Climb:** one problem at a time on a personal ladder from your rating to your next rank. Too hard or too easy? Swap it.
+- **Ladders:** fixed A2OJ-style sets by rating, division and topic
+- **Problems:** search and filter by rating, topic and status; sort by difficulty, popularity or age
+- **You:** rating graph, activity, latest attempts, upcoming contests
+- Code editor with drafts, templates, notes and live verdicts. `Ctrl K` jumps to any problem.
 
 ## Submitting and statements
 
@@ -36,4 +35,4 @@ npm test
 python -m http.server 8000
 ```
 
-[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`. Inter and JetBrains Mono (SIL OFL) are in `vendor/fonts`.
+[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`. Fraunces and JetBrains Mono (SIL OFL) are in `vendor/fonts`.

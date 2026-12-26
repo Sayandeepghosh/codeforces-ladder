@@ -1,6 +1,6 @@
-import { SORTS, filterProblems, pickRandom, sortProblems, targetRating } from '../lib.js';
+import { SORTS, filterProblems, pickRandom, sortProblems } from '../lib.js';
 import { ctx, state } from '../state.js';
-import { $, $$, html, mount, nf, options, problemRows, solveHref, toast } from '../ui.js';
+import { $, html, mount, nf, options, problemRows, solveHref, toast } from '../ui.js';
 import { load, save } from '../store.js';
 
 const PAGE = 50;
@@ -8,6 +8,7 @@ const DEFAULTS = { q: '', min: 0, max: 0, tags: [], tagMode: 'all', status: 'all
 const RATINGS = Array.from({ length: 28 }, (_, i) => 800 + i * 100);
 
 let filters;
+let results = [];
 
 function fromUrl(query) {
   const next = { ...DEFAULTS, ...load('filters', {}) };
@@ -19,7 +20,7 @@ function fromUrl(query) {
   return linked;
 }
 
-let results = [];
+const topicsLabel = () => `Topics${filters.tags.length ? ` (${filters.tags.length})` : ''}`;
 
 function renderResults(el) {
   results = sortProblems(filterProblems(state.problems, filters, ctx), filters.sort);
@@ -28,18 +29,16 @@ function renderResults(el) {
   save('filters', filters);
   $('#count', el).textContent = `${nf.format(results.length)} problems`;
   mount($('#results', el), html`
-    <section class="card flush">${problemRows(results.slice((filters.page - 1) * PAGE, filters.page * PAGE), { showTags: filters.showTags })}</section>
+    ${problemRows(results.slice((filters.page - 1) * PAGE, filters.page * PAGE), { showTags: filters.showTags })}
     ${pages > 1 && html`<nav class="pager">
-      <button class="btn" data-page="1" ${filters.page === 1 ? 'disabled' : ''}>«</button>
-      <button class="btn" data-page="${filters.page - 1}" ${filters.page === 1 ? 'disabled' : ''}>‹ Prev</button>
-      <span>Page ${filters.page} of ${pages}</span>
-      <button class="btn" data-page="${filters.page + 1}" ${filters.page === pages ? 'disabled' : ''}>Next ›</button>
-      <button class="btn" data-page="${pages}" ${filters.page === pages ? 'disabled' : ''}>»</button>
+      <button class="link" data-page="${filters.page - 1}" ${filters.page === 1 ? 'disabled' : ''}>← Previous</button>
+      <span>${filters.page} of ${pages}</span>
+      <button class="link" data-page="${filters.page + 1}" ${filters.page === pages ? 'disabled' : ''}>Next →</button>
     </nav>`}`);
 }
 
 export function render(el, _args, query) {
-  if (!state.problems.length) return mount(el, state.error ? html`<div class="card empty">${state.error}</div>` : html`<div class="skeleton tall"></div><div class="skeleton tall"></div>`);
+  if (!state.problems.length) return mount(el, html`<p class="lead">${state.error || 'Loading problems…'}</p>`);
   filters = fromUrl(query);
   draw(el);
 }
@@ -51,33 +50,28 @@ export function update(el, args, query) {
 }
 
 function draw(el) {
-  const target = targetRating(state.user?.rating);
-  const ratingOptions = [[0, 'Any'], ...RATINGS.map((r) => [r, r])];
+  const ratingOptions = [[0, 'any'], ...RATINGS.map((r) => [r, r])];
   mount(el, html`
-    <header class="page-head"><div><h1>Problemset</h1><p class="muted" id="count"></p></div>
-      <button class="btn primary" id="random">🎲 Random from these</button></header>
-    <section class="card filters">
+    <header class="page-head">
+      <div><h1 class="display">Problems</h1><p class="lead" id="count"></p></div>
+      <button class="btn" id="random">Pick one for me</button>
+    </header>
+    <div class="filters">
       <div class="toolbar">
-        <input type="search" name="q" value="${filters.q}" placeholder="Search name or ID (e.g. 4A)" aria-label="Search">
-        <label>From <select name="min">${options(ratingOptions, filters.min)}</select></label>
-        <label>to <select name="max">${options(ratingOptions, filters.max)}</select></label>
-        <select name="status" aria-label="Status">${options([['all', 'All'], ['todo', 'Unsolved'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['saved', '★ Saved']], filters.status)}</select>
+        <input type="search" name="q" value="${filters.q}" placeholder="Search by name or ID" aria-label="Search">
+        <label class="check">Rating <select name="min">${options(ratingOptions, filters.min)}</select></label>
+        <label class="check">to <select name="max">${options(ratingOptions, filters.max)}</select></label>
+        <select name="status" aria-label="Status">${options([['all', 'All'], ['todo', 'Unsolved'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['saved', 'Saved']], filters.status)}</select>
         <select name="sort" aria-label="Sort">${options(Object.entries(SORTS), filters.sort)}</select>
       </div>
-      <div class="toolbar presets">
-        <span class="muted">Quick picks</span>
-        <button class="chip" data-preset="${target - 300},${target - 100}">Warm up</button>
-        <button class="chip" data-preset="${target},${target + 100}">My level</button>
-        <button class="chip" data-preset="${target + 200},${target + 400}">Stretch</button>
-        <button class="chip" data-preset="reset">Reset all</button>
-        <label class="check"><input type="checkbox" name="showTags" ${filters.showTags ? 'checked' : ''}> Show tags</label>
-      </div>
-      <details ${filters.tags.length ? 'open' : ''}>
-        <summary>Topics${filters.tags.length ? ` (${filters.tags.length} selected)` : ''}</summary>
-        <label class="check"><input type="checkbox" name="tagMode" ${filters.tagMode === 'any' ? 'checked' : ''}> Match any selected topic (default: all)</label>
+      <details class="fold" ${filters.tags.length ? 'open' : ''}>
+        <summary>${topicsLabel()}</summary>
         <div class="chips">${state.tags.map((t) => html`<button class="chip ${filters.tags.includes(t) ? 'on' : ''}" data-tag="${t}" aria-pressed="${filters.tags.includes(t)}">${t}</button>`)}</div>
+        <label class="check"><input type="checkbox" name="tagMode" ${filters.tagMode === 'any' ? 'checked' : ''}> Match any of them</label>
+        <label class="check"><input type="checkbox" name="showTags" ${filters.showTags ? 'checked' : ''}> Show topics in the list</label>
       </details>
-    </section>
+      <button class="link" id="clear">Clear filters</button>
+    </div>
     <div id="results"></div>`);
   renderResults(el);
 
@@ -96,33 +90,26 @@ function draw(el) {
   });
   box.addEventListener('click', (e) => {
     const tag = e.target.closest('[data-tag]');
-    if (tag) {
-      const t = tag.dataset.tag;
-      change({ tags: filters.tags.includes(t) ? filters.tags.filter((x) => x !== t) : [...filters.tags, t] });
-      tag.classList.toggle('on');
-      tag.setAttribute('aria-pressed', filters.tags.includes(t));
-      $('summary', box).textContent = `Topics${filters.tags.length ? ` (${filters.tags.length} selected)` : ''}`;
-    }
-    const preset = e.target.closest('[data-preset]');
-    if (preset) {
-      if (preset.dataset.preset === 'reset') filters = { ...DEFAULTS };
-      else {
-        const [min, max] = preset.dataset.preset.split(',').map(Number);
-        Object.assign(filters, { min: Math.max(800, min), max: Math.max(800, max), status: 'todo', sort: 'popular', page: 1 });
-      }
-      draw(el);
-    }
+    if (!tag) return;
+    const t = tag.dataset.tag;
+    change({ tags: filters.tags.includes(t) ? filters.tags.filter((x) => x !== t) : [...filters.tags, t] });
+    tag.classList.toggle('on');
+    tag.setAttribute('aria-pressed', filters.tags.includes(t));
+    $('summary', box).textContent = topicsLabel();
+  });
+  $('#clear', el).addEventListener('click', () => {
+    filters = { ...DEFAULTS };
+    draw(el);
   });
   $('#random', el).addEventListener('click', () => {
     const p = pickRandom(results);
     if (p) location.hash = solveHref(p);
     else toast('No problem matches these filters');
   });
-  $$('#results', el).forEach((r) => r.addEventListener('click', (e) => {
+  $('#results', el).addEventListener('click', (e) => {
     const page = e.target.closest('[data-page]');
-    if (page) {
-      change({ page: Number(page.dataset.page) });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }));
+    if (!page) return;
+    change({ page: Number(page.dataset.page) });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 }

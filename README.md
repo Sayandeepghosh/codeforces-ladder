@@ -28,9 +28,12 @@ problems stay in `localStorage`.
 
 Plain HTML, CSS and ES modules with no build step.
 
+`data/catalog.json` is a copy of the problem list that lets a first visit render without waiting on the Codeforces API. The site refreshes
+from the live API afterwards. Update the copy with `npm run snapshot`.
+
 ```
 npm test
 python -m http.server 8000
 ```
 
-[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`.
+[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`. Inter and JetBrains Mono (SIL OFL) are in `vendor/fonts`.

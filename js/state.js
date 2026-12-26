@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { load, save } from './store.js';
-import { buildLadders, compactProblems, compactSubmissions, expandProblems, progressOf } from './lib.js';
+import { buildLadders, compactContests, compactProblems, compactSubmissions, expandProblems, progressOf } from './lib.js';
 
 const HOUR = 3600e3;
 
@@ -23,7 +23,8 @@ export const state = {
 
 const listeners = new Set();
 export const subscribe = (fn) => listeners.add(fn);
-const emit = () => listeners.forEach((fn) => fn());
+// 'data' re-renders the screen; 'busy' only updates the loading bar.
+const emit = (kind = 'data') => listeners.forEach((fn) => fn(kind));
 
 export const statusOf = (key) => (state.progress.solved.has(key) ? 'solved' : state.progress.attempted.has(key) ? 'attempted' : 'todo');
 export const isSaved = (key) => state.saved.has(key);
@@ -53,7 +54,8 @@ function setContests(data) {
 
 async function track(job) {
   state.busy++;
-  emit();
+  emit('busy');
+  const before = state.error;
   try {
     await job();
     state.error = '';
@@ -61,16 +63,18 @@ async function track(job) {
     state.error = e.message;
   } finally {
     state.busy--;
-    emit();
+    emit(state.error === before ? 'busy' : 'data');
   }
 }
 
 /** Show cached data immediately, then refresh whatever is stale. */
-async function cached(name, maxAge, fetcher, apply, force) {
+async function cached(name, maxAge, fetcher, apply, force, shown = false) {
   const hit = load(name);
   if (hit) {
-    apply(hit.data);
-    emit();
+    if (!shown) {
+      apply(hit.data);
+      emit();
+    }
     if (!force && Date.now() - hit.at < maxAge) return;
   }
   const data = await fetcher();
@@ -79,16 +83,29 @@ async function cached(name, maxAge, fetcher, apply, force) {
   emit();
 }
 
-export function loadCatalog(force = false) {
+/** A copy of the catalog shipped with the site, so a first visit does not wait on the API. */
+async function snapshot() {
+  try {
+    return await (await fetch('data/catalog.json')).json();
+  } catch {
+    return null; // the live API is the fallback
+  }
+}
+
+/** Shows what is available at once, then refreshes from the API after `first` has had the queue. */
+export function loadCatalog(force = false, first) {
   return track(async () => {
-    await cached('problems', 6 * HOUR, async () => compactProblems(await api('problemset.problems')), setProblems, force);
-    await cached('contests', HOUR, async () => {
-      const all = await api('contest.list');
-      return {
-        list: all.filter((c) => c.phase === 'FINISHED').map((c) => [c.id, c.name]),
-        upcoming: all.filter((c) => c.phase === 'BEFORE').map((c) => ({ id: c.id, name: c.name, start: c.startTimeSeconds, duration: c.durationSeconds })),
-      };
-    }, setContests, force);
+    const contests = load('contests');
+    const problems = load('problems');
+    const shipped = contests && problems ? null : await snapshot();
+    const haveContests = contests?.data ?? shipped?.contests;
+    const haveProblems = problems?.data ?? shipped?.problems;
+    if (haveContests) setContests(haveContests);
+    if (haveProblems) setProblems(haveProblems);
+    if (haveContests || haveProblems) emit();
+    await first;
+    await cached('problems', 6 * HOUR, async () => compactProblems(await api('problemset.problems')), setProblems, force, Boolean(problems));
+    await cached('contests', HOUR, async () => compactContests(await api('contest.list')), setContests, force, Boolean(contests));
   });
 }
 

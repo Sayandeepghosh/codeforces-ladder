@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LazyLadder helper
 // @namespace    https://sayandeepghosh.github.io/codeforces-ladder/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Shows Codeforces statements inside LazyLadder and fills your code into the submit form. Never submits for you.
 // @match        https://sayandeepghosh.github.io/codeforces-ladder/*
 // @match        https://codeforces.com/contest/*/submit*
@@ -115,7 +115,7 @@
   function banner(text) {
     const el = document.createElement('div');
     el.textContent = text;
-    el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;background:#6d28d9;color:#fff;padding:12px 20px;border-radius:10px;font:600 14px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+    el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;background:#d4af37;color:#140f02;padding:12px 20px;border-radius:10px;font:600 14px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';
     document.body.append(el);
     setTimeout(() => el.remove(), 8000);
   }

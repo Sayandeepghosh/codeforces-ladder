@@ -87,7 +87,7 @@ export async function copyText(text) {
 
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = ['#8b5cf6', '#22d3ee', '#f472b6', '#facc15', '#4ade80'];
+  const colors = ['#d4af37', '#f7e08a', '#fff3bf', '#9c7412', '#ffffff'];
   for (let i = 0; i < 140; i++) {
     const bit = document.createElement('i');
     bit.className = 'confetti';

@@ -1,13 +1,16 @@
 import { VERDICTS, keyOf } from '../lib.js';
-import { pollSubmissions, state, statusOf } from '../state.js';
-import { $, confetti, copyText, html, mount, nf, options, problemUrl, saveButton, statusDot, submitUrl, toast } from '../ui.js';
+import { pollSubmissions, state, statusOf, toggleSaved } from '../state.js';
+import { $, confetti, copyText, html, mount, nf, problemUrl, statusDot, submitUrl, toast } from '../ui.js';
 import { load, remove, save } from '../store.js';
 import { bridgeReady, fetchStatement, stageSubmission } from '../bridge.js';
 import { renderStatement } from '../statement.js';
 import { LANGUAGES, createEditor, templateFor } from '../editor.js';
+import { cap, setKeys } from '../keys.js';
+import { robot, say, setMood } from '../robot.js';
+import { surge } from '../circuit.js';
 import { onLadder } from './climb.js';
 
-let session = null; // the problem currently on screen
+let session = null;
 
 export function leave() {
   if (!session) return;
@@ -17,7 +20,7 @@ export function leave() {
 
 function history() {
   const { problem } = session;
-  const mine = state.submissions.filter((s) => keyOf(s.contestId, s.index) === problem.key).slice(0, 8);
+  const mine = state.submissions.filter((s) => keyOf(s.contestId, s.index) === problem.key).slice(0, 6);
   if (!state.handle) return html`<p class="quiet">Add your handle to see verdicts here.</p>`;
   if (!mine.length) return html`<p class="quiet">No attempts yet.</p>`;
   return html`<ul class="lines">${mine.map((s) => html`<li>
@@ -33,6 +36,11 @@ export function update(el, args, query) {
   mount($('#status', el), statusDot(statusOf(session.problem.key)));
 }
 
+function speak(mood, line) {
+  setMood($('#coach .bot'), mood);
+  say($('#say'), line);
+}
+
 /** After a submit, watch the API until a new verdict lands (up to ~5 minutes). */
 function watch(since) {
   const mine = session;
@@ -43,7 +51,8 @@ function watch(since) {
   const notBefore = since === null ? 0 : Date.now() / 1000 - 180;
   panel.hidden = false;
   panel.className = 'live waiting';
-  panel.textContent = 'Waiting for your submission to reach Codeforces…';
+  panel.textContent = 'Listening for your verdict…';
+  speak('think', 'Waiting for Codeforces to judge it…');
   const tick = async () => {
     if (session !== mine) return;
     try {
@@ -52,17 +61,22 @@ function watch(since) {
       const sub = latest.find((s) => s.id > (since ?? 0) && s.t >= notBefore && keyOf(s.contestId, s.index) === mine.problem.key);
       if (sub && sub.v !== 'TESTING') {
         const ok = sub.v === 'OK';
+        const where = sub.v === 'COMPILATION_ERROR' ? '' : ` on test ${sub.passed + 1}`;
         panel.className = `live ${ok ? 'ok' : 'no'}`;
-        mount(panel, ok
-          ? html`Accepted in ${sub.ms} ms. ${onLadder(mine.problem.key) && html`<a href="#/">Climb to the next rung →</a>`}`
-          : html`${VERDICTS[sub.v] || sub.v}${sub.v === 'COMPILATION_ERROR' ? '' : ` on test ${sub.passed + 1}`}. You've got this.`);
-        if (ok) confetti();
+        panel.textContent = ok ? `ACCEPTED · ${sub.ms} ms` : `${VERDICTS[sub.v] || sub.v}${where}`;
+        speak(ok ? 'happy' : 'sad', ok
+          ? onLadder(mine.problem.key) ? 'Accepted! Press Escape and watch me climb.' : 'Accepted! Clean work.'
+          : `${VERDICTS[sub.v] || sub.v}${where}. Check the edge cases and go again.`);
+        if (ok) {
+          confetti();
+          surge(30);
+        }
         return;
       }
       if (sub) panel.textContent = `Testing, ${sub.passed} tests passed…`;
     } catch { /* transient API error: try again */ }
     if (++tries < 75) mine.poller = setTimeout(tick, 4000);
-    else panel.textContent = 'Stopped watching. Press "Check verdict" to look again.';
+    else panel.textContent = 'Stopped listening. Press V to check again.';
   };
   mine.poller = setTimeout(tick, 3000);
 }
@@ -77,8 +91,9 @@ async function loadStatement(el) {
   if (cached) return show(cached);
 
   const fallback = (message) => mount(box, html`<div class="no-statement">
+    ${robot('sad')}
     <p>${message}</p>
-    <button class="btn" data-side>Open it beside this window</button>
+    <button class="btn" data-side>${cap('o')} open it beside this window</button>
     <a href="#/you">Show statements here instead</a>
   </div>`);
 
@@ -106,61 +121,50 @@ export function render(el, [contestId, index], query) {
   const key = keyOf(contestId, decodeURIComponent(index));
   const problem = state.byKey.get(key);
   if (!problem) {
+    setKeys([{ key: 'Escape', label: 'back', run: () => { location.hash = '#/problems'; } }]);
     return mount(el, state.problems.length
       ? html`<p class="lead">Problem ${key} isn't in the public problemset. <a href="#/problems">Browse problems</a></p>`
       : html`<p class="lead">Loading…</p>`);
   }
   const ladder = state.ladders.find((l) => l.id === query.get('ladder'));
-  const [backHref, backText] = ladder ? [`#/ladder/${ladder.id}`, `${ladder.title} ladder`]
-    : onLadder(key) ? ['#/', 'Your ladder'] : ['#/problems', 'Problems'];
+  const back = ladder ? `#/ladder/${ladder.id}` : onLadder(key) ? '#/' : '#/problems';
   let lang = load('lang', 'cpp23');
   if (!LANGUAGES[lang]) lang = 'cpp23';
   const draftKey = () => `draft:${problem.key}:${lang}`;
   const template = () => load(`template:${lang}`, templateFor(lang));
 
   mount(el, html`
-    <header class="solve-head">
-      <a class="back" href="${backHref}">← ${backText}</a>
-      <h1 class="display">${problem.name}</h1>
-      <div class="facts">
-        <span id="status">${statusDot(statusOf(problem.key))}</span>
-        <span>${problem.contestId}${problem.index}</span>
-        <span>Rated ${problem.rating || '?'}</span>
-        <span>${nf.format(problem.solvedCount)} solved</span>
-        <details class="spoiler"><summary>Topics</summary>${problem.tags.join(', ') || 'none listed'}</details>
-        ${saveButton(problem.key)}
-        <a href="${problemUrl(problem)}" target="_blank" rel="noopener">Open on Codeforces</a>
+    <header class="page-head solve-head">
+      <div>
+        <div class="readout"><span id="status">${statusDot(statusOf(problem.key))}</span> ${problem.contestId}${problem.index} · rated ${problem.rating || '?'} · ${nf.format(problem.solvedCount)} solved
+          <details class="spoiler"><summary>topics</summary>${problem.tags.join(', ') || 'none'}</details></div>
+        <h1 class="display">${problem.name}</h1>
       </div>
+      <div class="talk" id="coach">${robot('idle', 'mini')}<p class="say" id="say"></p></div>
     </header>
     <div class="workbench">
-      <section class="pane"><div id="statement" class="statement"></div></section>
+      <section class="pane"><div id="statement" class="statement" tabindex="0" aria-label="Problem statement"></div></section>
       <section class="pane">
         <div class="pane-head">
-          <select id="lang" aria-label="Language">${options(Object.entries(LANGUAGES), lang)}</select>
-          <div class="tools">
-            <button class="link" id="copy">Copy</button>
-            <button class="link" id="reset" title="Replace the code with your template">Reset</button>
-            <button class="link" id="set-template" title="Start every new problem from this code">Save as template</button>
-          </div>
+          <span class="readout">${cap('i')} write · ${cap('Escape')} stop writing</span>
+          <button class="chip" id="lang">${cap('l')} <span>${LANGUAGES[lang]}</span></button>
         </div>
         <div id="editor" class="editor"></div>
         <div class="submit-bar">
-          <span class="quiet">Ctrl + Enter</span>
-          <button class="link" id="check">Check verdict</button>
-          <button class="btn" id="submit">Submit</button>
+          <span class="quiet">Ctrl + Enter submits from the editor</span>
+          <button class="btn" id="submit">${cap('s')} Submit</button>
         </div>
         <div id="live" class="live" role="status" hidden></div>
       </section>
     </div>
-    <details class="fold"><summary>Notes and past attempts</summary>
-      <div class="columns">
-        <section><h2>Notes</h2><textarea id="notes" rows="5" placeholder="The idea, the mistake, what to remember">${load(`note:${problem.key}`, '')}</textarea></section>
-        <section><h2>Attempts</h2><div id="history"></div></section>
-      </div>
-    </details>`);
+    <div class="columns">
+      <section><h2>Notes ${cap('m')}</h2><textarea id="notes" rows="4" placeholder="The idea, the mistake, what to remember">${load(`note:${problem.key}`, '')}</textarea></section>
+      <section><h2>Attempts</h2><div id="history"></div></section>
+    </div>`);
 
   session = { problem, poller: 0 };
   mount($('#history', el), history());
+  say($('#say', el), 'Press I to start writing. Escape brings your shortcuts back.');
 
   const editor = createEditor($('#editor', el), {
     value: load(draftKey(), template()),
@@ -176,7 +180,7 @@ export function render(el, [contestId, index], query) {
     if (!code.trim()) return toast('Write some code first', 'bad');
     const since = latestId();
     const helper = bridgeReady();
-    // Both must start inside the click so the browser allows them.
+    // Both must start inside the key press so the browser allows them.
     const copied = copyText(code);
     const staged = helper ? stageSubmission({ contestId: problem.contestId, index: problem.index, lang, code }) : null;
     const tab = window.open('about:blank', '_blank');
@@ -194,28 +198,43 @@ export function render(el, [contestId, index], query) {
     watch(since);
   }
 
-  $('#submit', el).addEventListener('click', submit);
-  $('#check', el).addEventListener('click', () => (state.handle ? watch(null) : toast('Add your handle first')));
-  $('#copy', el).addEventListener('click', async () => toast((await copyText(editor.value)) ? 'Copied' : 'Could not copy'));
-  $('#reset', el).addEventListener('click', () => {
-    if (confirm('Replace your code with the template?')) editor.value = template();
-  });
-  $('#set-template', el).addEventListener('click', () => {
-    save(`template:${lang}`, editor.value);
-    toast(`Saved as your ${LANGUAGES[lang]} template`);
-  });
-  $('#lang', el).addEventListener('change', (e) => {
-    lang = e.target.value;
-    save('lang', lang);
-    editor.setLanguage(lang);
-    editor.value = load(draftKey(), template());
-  });
-  $('#notes', el).addEventListener('input', (e) => save(`note:${problem.key}`, e.target.value));
-  el.querySelector('.workbench').addEventListener('click', (e) => {
-    if (!e.target.closest('[data-side]')) return;
+  const side = () => {
     const width = Math.round(screen.availWidth / 2);
     window.open(problemUrl(problem), 'll-statement', `popup,width=${width},height=${screen.availHeight},left=0,top=0`);
-  });
+  };
+  const nextLanguage = () => {
+    const list = Object.keys(LANGUAGES);
+    lang = list[(list.indexOf(lang) + 1) % list.length];
+    save('lang', lang);
+    $('#lang span', el).textContent = LANGUAGES[lang];
+    editor.setLanguage(lang);
+    editor.value = load(draftKey(), template());
+  };
+
+  setKeys([
+    { key: 'i', label: 'write code', hidden: true, run: () => editor.focus() },
+    { key: 'Enter', label: 'write code', hidden: true, run: () => editor.focus() },
+    { key: 's', label: 'submit', run: submit },
+    { key: 'l', label: 'language', hidden: true, run: nextLanguage },
+    { key: 'v', label: 'verdict', run: () => (state.handle ? watch(null) : toast('Add your handle first')) },
+    { key: 'o', label: 'statement window', run: side },
+    { key: 'c', label: 'copy code', run: async () => toast((await copyText(editor.value)) ? 'Copied' : 'Could not copy') },
+    { key: 'm', label: 'notes', hidden: true, run: () => $('#notes', el).focus() },
+    { key: 'p', label: 'save', run: () => toast(toggleSaved(problem.key) ? 'Saved for later' : 'Removed from saved') },
+    { key: 'w', label: 'save template', run: () => {
+      save(`template:${lang}`, editor.value);
+      toast(`Saved as your ${LANGUAGES[lang]} template`);
+    } },
+    { key: 'z', label: 'reset code', run: () => {
+      if (confirm('Replace your code with the template?')) editor.value = template();
+    } },
+    { key: 'Escape', label: 'back', run: () => { location.hash = back; } },
+  ]);
+
+  $('#submit', el).addEventListener('click', submit);
+  $('#lang', el).addEventListener('click', nextLanguage);
+  $('#notes', el).addEventListener('input', (e) => save(`note:${problem.key}`, e.target.value));
+  $('.workbench', el).addEventListener('click', (e) => { if (e.target.closest('[data-side]')) side(); });
 
   loadStatement(el);
 }

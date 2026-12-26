@@ -235,12 +235,33 @@ export function targetRating(userRating) {
 }
 
 /** Unsolved, well-tested problem at this level, or the closest level that has one. */
-function pickAt(problems, level, exclude, rng) {
+function pickAt(problems, level, exclude, rng, tag) {
   for (const rating of [level, level + 100, level - 100, level + 200, level - 200]) {
-    const pool = top(problems.filter((p) => p.rating === rating && !p.tags.includes('*special') && !exclude.has(p.key)), 60);
+    const open = problems.filter((p) => p.rating === rating && !p.tags.includes('*special') && !exclude.has(p.key));
+    const tagged = tag ? open.filter((p) => p.tags.includes(tag)) : [];
+    const pool = top(tagged.length ? tagged : open, 60);
     if (pool.length) return pickRandom(pool, rng);
   }
   return null;
+}
+
+export const CORE_TOPICS = ['implementation', 'math', 'greedy', 'dp', 'graphs', 'data structures', 'strings', 'binary search'];
+
+/** How your topic mix compares with the problemset: ratio 1 is typical, below 1 means under-practised. */
+export function topicProfile(solved, pool) {
+  const count = (list, tag) => list.reduce((n, p) => n + (p.tags.includes(tag) ? 1 : 0), 0);
+  return CORE_TOPICS.map((tag) => {
+    const mine = count(solved, tag);
+    const expected = pool.length ? (count(pool, tag) / pool.length) * solved.length : 0;
+    const ratio = expected ? mine / expected : 1;
+    return { tag, solved: mine, expected: Math.round(expected), ratio, strength: solved.length ? Math.min(1, ratio / 2) : 0 };
+  });
+}
+
+/** The two most neglected topics. Needs enough history to mean anything. */
+export function weakSpots(profile, solvedTotal) {
+  if (solvedTotal < 15) return [];
+  return profile.filter((t) => t.ratio < 0.8).sort((a, b) => a.ratio - b.ratio).slice(0, 2).map((t) => t.tag);
 }
 
 export function pickRandom(list, rng = Math.random) {
@@ -262,20 +283,22 @@ const clampLevel = (r) => Math.min(3500, Math.max(800, r));
 const PER_LEVEL = 5;
 
 /** A personal ladder: a few problems per rating step, from where you are to just past the goal. */
-export function buildPlan(problems, solved, rating, goal, rng = Math.random, skipped = []) {
+export function buildPlan(problems, solved, rating, goal, rng = Math.random, skipped = [], focus = []) {
   const from = clampLevel(Math.floor((rating || 0) / 100) * 100);
   const to = Math.max(from, clampLevel(goal + 200));
   const exclude = new Set([...solved, ...skipped]);
   const keys = [];
   for (let level = from; level <= to; level += 100) {
     for (let i = 0; i < PER_LEVEL; i++) {
-      const p = pickAt(problems, level, exclude, rng);
+      // Two rungs in every five drill a weak topic.
+      const drill = i === 1 ? focus[0] : i === 3 ? focus.at(-1) : undefined;
+      const p = pickAt(problems, level, exclude, rng, drill);
       if (!p) break;
       exclude.add(p.key);
       keys.push(p.key);
     }
   }
-  return { goal, keys, skipped };
+  return { goal, keys, skipped, focus };
 }
 
 /** Replaces one rung with another problem, `delta` rating points easier or harder. */

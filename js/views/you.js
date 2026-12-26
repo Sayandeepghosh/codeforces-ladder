@@ -1,13 +1,29 @@
 // Your numbers and your settings.
 import { VERDICTS, keyOf, rankOf, statsOf } from '../lib.js';
-import { loadCatalog, loadUser, setHandle, state } from '../state.js';
+import { loadCatalog, loadUser, state } from '../state.js';
 import { $, html, mount, nf, solveHref, toast } from '../ui.js';
 import { bridgeReady } from '../bridge.js';
-import { heatmap, ratingBars, ratingChart, tagBars } from '../charts.js';
+import { heatmap, radar, ratingBars, ratingChart, tagBars } from '../charts.js';
+import { cap, setKeys } from '../keys.js';
+import { robot } from '../robot.js';
+import { analyse } from './climb.js';
 
 let openMore = false;
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const command = (text) => dispatchEvent(new CustomEvent('ll-command', { detail: text }));
+
+function scan() {
+  const { profile, focus, total } = analyse();
+  const verdict = total < 15 ? `I need at least 15 solved problems to judge your topics. I have ${total}.`
+    : focus.length ? `Weakest: ${focus.join(' and ')}. Your ladder now drills ${focus.length > 1 ? 'them' : 'it'}.`
+      : 'No topic is far behind. Balanced build.';
+  return html`<section><h2>Skill scan</h2>
+    <div class="scan">${radar(profile)}
+      <div><div class="talk">${robot('think', 'mini')}<p>${verdict}</p></div>
+      <p class="quiet">Each arm compares your share of solved problems in a topic with that topic's share of the problemset near your level. The dashed ring is typical.</p></div>
+    </div></section>`;
+}
 
 function profile() {
   const { user } = state;
@@ -21,48 +37,42 @@ function profile() {
   return html`
     <header class="page-head">
       <div>
-        <p class="kicker">${rankOf(user.rating).name}</p>
+        <p class="readout">OPERATOR // ${rankOf(user.rating).name}</p>
         <h1 class="display"><a href="https://codeforces.com/profile/${encodeURIComponent(user.handle)}" target="_blank" rel="noopener">${user.handle}</a></h1>
       </div>
       <p class="figure">${user.rating ? nf.format(user.rating) : '—'}<small>${delta !== null && `${delta >= 0 ? 'up' : 'down'} ${Math.abs(delta)} last contest, `}best ${user.maxRating ? nf.format(user.maxRating) : '—'}</small></p>
     </header>
     <p class="lead">${nf.format(stats.solvedCount)} problems solved. ${state.ratingHistory.length} rated contests. ${stats.streak ? `${stats.streak} ${stats.streak === 1 ? 'day' : 'days'} in a row.` : 'No streak yet, one solve starts it.'}</p>
+    ${state.problems.length && state.synced ? scan() : ''}
     <section><h2>Rating</h2>${ratingChart(state.ratingHistory)}</section>
     <section><h2>The past year</h2>${heatmap(stats.activity)}</section>
     <div class="columns">
       <section><h2>Latest attempts</h2>
         ${recent.length ? html`<ul class="lines">${recent.map((s) => html`<li>
-          <a href="${solveHref(state.byKey.get(keyOf(s.contestId, s.index)) || s)}">${s.name}</a>
+          <a data-item href="${solveHref(state.byKey.get(keyOf(s.contestId, s.index)) || s)}">${s.name}</a>
           <span class="verdict ${s.v === 'OK' ? 'ok' : s.v === 'TESTING' ? '' : 'no'}">${VERDICTS[s.v] || s.v}</span>
         </li>`)}</ul>` : html`<p class="quiet">Nothing yet.</p>`}
       </section>
       <section><h2>Next contests</h2>
         ${upcoming.length ? html`<ul class="lines">${upcoming.map((c) => html`<li>
-          <a href="https://codeforces.com/contests/${c.id}" target="_blank" rel="noopener">${c.name}</a><span class="quiet">${when(c.start)}</span>
+          <a data-item href="https://codeforces.com/contests/${c.id}" target="_blank" rel="noopener">${c.name}</a><span class="quiet">${when(c.start)}</span>
         </li>`)}</ul>` : html`<p class="quiet">None announced.</p>`}
       </section>
     </div>
-    <details class="fold" id="more" ${openMore ? 'open' : ''}><summary>More numbers</summary>
+    <details class="fold" id="more" ${openMore ? 'open' : ''}><summary>More numbers ${cap('m')}</summary>
       <section><h2>Solved by rating</h2>${ratingBars(stats.ratings)}</section>
       <section><h2>Your topics</h2>${tagBars(stats.tags)}</section>
     </details>`;
 }
 
 export function render(el) {
-  // A background refresh must not wipe a handle being typed.
-  if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;
   const ready = bridgeReady();
   mount(el, html`
     ${state.handle ? profile() : html`<header class="page-head"><h1 class="display">You</h1></header>`}
     <section class="settings">
       <h2>Settings</h2>
-      <form id="handle-form" class="inline-form">
-        <input name="handle" value="${state.handle}" placeholder="Codeforces handle" maxlength="24" aria-label="Codeforces handle">
-        <button class="btn">Save</button>
-        ${state.handle && html`<button type="button" class="link" id="sync">Sync now</button>`}
-      </form>
-      <p class="quiet">Leave it empty to sign out. Code drafts and notes stay in this browser.</p>
-      <h3>One-click submitting ${ready ? html`<span class="tag">connected</span>` : html`<span class="tag off">not set up</span>`}</h3>
+      <p>${cap('h')} ${state.handle ? html`change handle (now <b>${state.handle}</b>)` : 'set your handle'} · ${cap('s')} sync now</p>
+      <h3>One-key submitting ${ready ? html`<span class="tag">connected</span>` : html`<span class="tag off">not set up</span>`}</h3>
       <p>Codeforces doesn't allow other sites to submit for you. A small helper script fills in your code on their submit page and shows problem statements here. You still press Submit yourself.</p>
       <ol class="steps">
         <li>Add the <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Tampermonkey</a> extension and, in Chrome or Edge, switch on <b>Allow User Scripts</b> for it.</li>
@@ -72,21 +82,19 @@ export function render(el) {
       <p class="quiet">Skip it if you like: your code is copied and the submit page opens.</p>
     </section>`);
 
-  $('#more', el)?.addEventListener('toggle', (e) => { openMore = e.target.open; });
-  $('#sync', el)?.addEventListener('click', () => {
-    toast('Syncing with Codeforces…');
-    loadUser(true);
-    loadCatalog(true);
-  });
-  $('#handle-form', el).addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const handle = new FormData(e.target).get('handle').trim();
-    document.activeElement.blur();
-    try {
-      await setHandle(handle);
-      location.hash = '#/';
-    } catch (error) {
-      toast(error.message, 'bad');
-    }
-  });
+  const more = $('#more', el);
+  more?.addEventListener('toggle', () => { openMore = more.open; });
+  setKeys([
+    { key: 'h', label: 'handle', run: () => command('handle ') },
+    { key: 's', label: 'sync', run: () => {
+      toast('Syncing with Codeforces…');
+      loadUser(true);
+      loadCatalog(true);
+    } },
+    { key: 'm', label: 'more numbers', hidden: true, run: () => {
+      if (!more) return;
+      more.open = !more.open;
+      if (more.open) more.scrollIntoView({ behavior: 'smooth' });
+    } },
+  ]);
 }

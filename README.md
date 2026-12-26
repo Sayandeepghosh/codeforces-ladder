@@ -1,14 +1,19 @@
 # LazyLadder
 
-Don't pick. Just climb.
+You type. I climb.
 
 **Live:** https://sayandeepghosh.github.io/codeforces-ladder/
 
-- **Climb:** one problem at a time on a personal ladder from your rating to your next rank. Too hard or too easy? Swap it.
-- **Ladders:** fixed A2OJ-style sets by rating, division and topic
-- **Problems:** search and filter by rating, topic and status; sort by difficulty, popularity or age
-- **You:** rating graph, activity, latest attempts, upcoming contests
-- Code editor with drafts, templates, notes and live verdicts. `Ctrl K` jumps to any problem.
+A keyboard-driven Codeforces trainer with a little climbing robot, UNIT-01. The robot follows simple rules; it is not an AI model.
+
+- **Climb:** one problem at a time on a ladder to your next rank. Two rungs in every five drill your weakest topics.
+- **Ladders** and **Problems:** fixed sets, plus search, filters and sorting
+- **You:** skill radar, rating graph, activity and attempts
+- Code editor with drafts, templates, notes and live verdicts
+
+## Keys
+
+`1`-`4` switch screens, `:` or `Ctrl K` opens the command line, `?` lists every key, `J`/`K` move through lists. The bar at the bottom shows what works on the current screen.
 
 ## Submitting and statements
 
@@ -35,4 +40,4 @@ npm test
 python -m http.server 8000
 ```
 
-[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`. Fraunces and JetBrains Mono (SIL OFL) are in `vendor/fonts`.
+[KaTeX](https://katex.org) (MIT) is vendored in `vendor/katex`. Chakra Petch and JetBrains Mono (SIL OFL) are in `vendor/fonts`.

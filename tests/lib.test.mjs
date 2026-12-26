@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLadders, buildPlan, compactProblems, compactSubmissions, expandProblems, filterProblems,
-  goalsFor, progressOf, rankOf, sortProblems, statsOf, swapRung, targetRating,
+  goalsFor, progressOf, rankOf, sortProblems, statsOf, swapRung, targetRating, topicProfile, weakSpots,
 } from '../js/lib.js';
 
 const problem = (contestId, index, rating, solvedCount, tags = [], name = `P${contestId}${index}`) =>
@@ -107,4 +107,17 @@ test('swapping a rung goes easier or harder and never repeats', () => {
   const same = swapRung(plan, 0, current, catalog, new Set(), 0);
   assert.ok(!plan.keys.includes(same.keys[0]));
   assert.deepEqual(same.keys.slice(1), plan.keys.slice(1));
+});
+
+test('weak topics are found from history and drilled on the ladder', () => {
+  const tagged = catalog.map((p, i) => ({ ...p, tags: [i % 2 ? 'dp' : 'math'] }));
+  const solved = tagged.filter((p) => p.tags[0] === 'math').slice(0, 20);
+  const profile = topicProfile(solved, tagged);
+  assert.equal(profile.find((t) => t.tag === 'dp').ratio, 0);
+  assert.deepEqual(weakSpots(profile, solved.length), ['dp']);
+  assert.deepEqual(weakSpots(profile, 5), []);
+  const plan = buildPlan(tagged, new Set(), 1200, 1400, Math.random, [], ['dp']);
+  const tags = plan.keys.slice(0, 5).map((k) => tagged.find((p) => p.key === k).tags[0]);
+  assert.equal(tags[1], 'dp');
+  assert.equal(tags[3], 'dp');
 });

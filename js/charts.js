@@ -74,3 +74,39 @@ export function tagBars(tags) {
       <span>${tag}</span><i><u style="width:${(n / max) * 100}%"></u></i><b>${n}</b>
     </a>`)}</div>`;
 }
+
+/** Eight-arm skill radar. A strength of .5 sits on the dashed "typical" ring. */
+export function radar(profile) {
+  const C = 160;
+  const R = 104;
+  const point = (i, r) => {
+    const a = (i / profile.length) * Math.PI * 2 - Math.PI / 2;
+    return [C + Math.cos(a) * r, C + Math.sin(a) * r];
+  };
+  const ring = (r) => profile.map((_, i) => point(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
+  const shape = profile.map((t, i) => point(i, R * Math.max(0.04, t.strength)).map((n) => n.toFixed(1)).join(',')).join(' ');
+  return html`<svg class="radar" viewBox="-70 0 460 320" role="img" aria-label="Topic strengths: ${profile.map((t) => `${t.tag} ${t.solved} solved`).join(', ')}">
+    ${[0.25, 0.75, 1].map((f) => html`<polygon class="web" points="${ring(R * f)}"/>`)}
+    <polygon class="web typical" points="${ring(R * 0.5)}"/>
+    ${profile.map((_, i) => html`<line class="web" x1="${C}" y1="${C}" x2="${point(i, R)[0]}" y2="${point(i, R)[1]}"/>`)}
+    <line class="sweep" x1="${C}" y1="${C}" x2="${C}" y2="${C - R}"/>
+    <polygon class="shape" points="${shape}"/>
+    ${profile.map((t, i) => {
+      const [x, y] = point(i, R + 18);
+      const anchor = Math.abs(x - C) < 8 ? 'middle' : x > C ? 'start' : 'end';
+      return html`<text x="${x}" y="${y}" text-anchor="${anchor}">${t.tag}</text><text class="num" x="${x}" y="${y + 13}" text-anchor="${anchor}">${t.solved}</text>`;
+    })}
+  </svg>`;
+}
+
+/** Half-circle dial. */
+export function gauge(fraction, value, label) {
+  const f = Math.min(1, Math.max(0.02, fraction));
+  return html`<svg class="gauge" viewBox="0 0 120 80" role="img" aria-label="${label}, rating ${value}">
+    <path class="track" d="M12 62A48 48 0 0 1 108 62" pathLength="100"/>
+    <path class="fill" d="M12 62A48 48 0 0 1 108 62" pathLength="100" stroke-dasharray="${f * 100} 100"/>
+    <g class="needle" style="--turn:${f * 180 - 90}deg"><path d="M60 62V24"/></g>
+    <circle cx="60" cy="62" r="4"/>
+    <text x="60" y="76" text-anchor="middle">${value}</text>
+  </svg>`;
+}

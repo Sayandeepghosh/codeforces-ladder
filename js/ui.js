@@ -21,7 +21,8 @@ export function html(strings, ...values) {
   return new Raw(strings.reduce((out, s, i) => out + s + (i < values.length ? part(values[i]) : ''), ''));
 }
 
-export const mount = (el, content) => { el.innerHTML = String(content); };
+// Lists are joined without the commas that String(array) would add.
+export const mount = (el, content) => { el.innerHTML = [].concat(content).join(''); };
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -52,7 +53,7 @@ export function problemRows(list, { ladderId, showTags = false, numbered = 0 } =
     return html`<li class="row ${status}" style="--i:${Math.min(i, 20)}">
       ${statusDot(status)}
       <span class="pid">${numbered ? numbered + i : `${p.contestId}${p.index}`}</span>
-      <a class="pname" href="${solveHref(p, ladderId)}">
+      <a class="pname" data-item data-key="${p.key}" href="${solveHref(p, ladderId)}">
         <span>${p.name}</span>
         ${showTags && html`<small>${p.tags.join(' · ')}</small>`}
       </a>

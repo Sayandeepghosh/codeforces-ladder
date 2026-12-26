@@ -1,6 +1,8 @@
-import { loadCatalog, loadUser, pollSubmissions, state, subscribe, toggleSaved } from './state.js';
-import { filterProblems, sortProblems } from './lib.js';
+import { loadCatalog, loadUser, pollSubmissions, setHandle, state, subscribe, toggleSaved } from './state.js';
+import { CORE_TOPICS, filterProblems, sortProblems } from './lib.js';
 import { $, $$, html, mount, nf, solveHref, toast } from './ui.js';
+import { initKeys, setKeys } from './keys.js';
+import { surge } from './circuit.js';
 import * as climb from './views/climb.js';
 import * as ladders from './views/ladders.js';
 import * as problems from './views/problems.js';
@@ -30,26 +32,27 @@ function chrome() {
   $('#loading').hidden = !state.busy;
   mount($('#me'), state.user
     ? html`${state.user.handle}<b>${state.user.rating ? nf.format(state.user.rating) : ''}</b>`
-    : html`${state.handle || 'Add handle'}`);
+    : html`${state.handle || 'no operator'}`);
 }
 
 function navigate() {
   const { route, args, query } = parse();
   solve.leave();
   climb.reset();
+  setKeys([]);
   delete view.dataset.sig;
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
   view.classList.remove('enter');
   void view.offsetWidth; // restart the entry animation
   view.classList.add('enter');
-  // Drop it afterwards so a background refresh does not replay the entrance.
   clearTimeout(entering);
   entering = setTimeout(() => view.classList.remove('enter'), 1600);
-  route.render(view, args, query);
   window.scrollTo(0, 0);
+  route.render(view, args, query);
+  surge(8);
 }
 
-// Data arriving in the background refreshes the current screen in place.
+// Data arriving in the background refreshes the current screen in place, keeping the focused item.
 let lastError = '';
 function refresh(kind) {
   chrome();
@@ -57,52 +60,128 @@ function refresh(kind) {
   if (state.error && state.error !== lastError) toast(state.error, 'bad');
   lastError = state.error;
   const { route, args, query } = parse();
+  const focused = view.contains(document.activeElement) ? document.activeElement.dataset?.key : null;
   (route.update || route.render)(view, args, query);
+  if (focused) $$('[data-item]', view).find((item) => item.dataset.key === focused)?.focus({ preventScroll: true });
 }
 
-/* ---------- Search ---------- */
+/* ---------- Command line ---------- */
 const palette = $('#palette');
-const search = $('#palette-input');
+const input = $('#palette-input');
 let hits = [];
 let cursor = 0;
 
-function paintPalette() {
-  const q = search.value.trim();
-  hits = q ? sortProblems(filterProblems(state.problems, { q }, {}), 'popular').slice(0, 8) : [];
+const go = (hash) => () => { location.hash = hash; };
+
+async function changeHandle(name) {
+  try {
+    await setHandle(name);
+    toast(name ? `Connected to ${state.handle}` : 'Signed out');
+    location.hash = '#/';
+  } catch (error) {
+    toast(error.message, 'bad');
+  }
+}
+
+/** Rows offered for what has been typed. `fill` completes the input instead of running. */
+function suggestions(text) {
+  const q = text.trim().toLowerCase();
+  const [verb, ...rest] = q.split(/\s+/);
+  const arg = rest.join(' ');
+  const commands = [
+    { name: 'climb', hint: 'your next target', run: go('#/') },
+    { name: 'ladders', hint: 'fixed problem sets', run: go('#/ladders') },
+    { name: 'problems', hint: 'search everything', run: go('#/problems') },
+    { name: 'you', hint: 'stats and settings', run: go('#/you') },
+    { name: 'goal', hint: 'goal 1600', fill: 'goal ' },
+    { name: 'tag', hint: 'filter by topic', fill: 'tag ' },
+    { name: 'rating', hint: 'rating 1200 1500', fill: 'rating ' },
+    { name: 'handle', hint: 'handle your_name', fill: 'handle ' },
+    { name: 'sync', hint: 'fetch from Codeforces', run: () => { loadUser(true); loadCatalog(true); toast('Syncing…'); } },
+  ];
+  const takesArgument = text.trimStart().includes(' ');
+  if (takesArgument && verb === 'handle') {
+    const name = text.trim().slice(7).trim();
+    return [{ name: name ? `handle ${name}` : 'handle', hint: name ? 'connect' : 'leave empty to sign out', run: () => changeHandle(name) }];
+  }
+  if (takesArgument && verb === 'goal') return [{ name: `goal ${arg}`, hint: 'set your goal rating', run: () => climb.setGoal(Number(arg) || undefined) }];
+  if (takesArgument && verb === 'rating') {
+    const [min, max = min] = arg.split(/\D+/).filter(Boolean).map(Number);
+    return min ? [{ name: `rating ${min}–${max}`, hint: 'show these problems', run: go(`#/problems?min=${min}&max=${max}`) }] : [];
+  }
+  if (takesArgument && verb === 'tag') {
+    const tags = [...new Set([...CORE_TOPICS, ...state.tags])].filter((t) => t.includes(arg));
+    return tags.slice(0, 8).map((t) => ({ name: `tag ${t}`, hint: 'filter problems', run: go(`#/problems?tags=${encodeURIComponent(t)}`) }));
+  }
+  if (!q) return commands;
+  const found = sortProblems(filterProblems(state.problems, { q }, {}), 'popular').slice(0, 7)
+    .map((p) => ({ name: `${p.contestId}${p.index} ${p.name}`, hint: String(p.rating || '?'), run: go(solveHref(p)) }));
+  return [...commands.filter((c) => c.name.startsWith(q)), ...found];
+}
+
+function paint() {
+  hits = suggestions(input.value);
   cursor = Math.min(cursor, Math.max(0, hits.length - 1));
-  mount($('#palette-results'), q && !hits.length
-    ? html`<p class="quiet">No match</p>`
-    : hits.map((p, i) => html`<a href="${solveHref(p)}" class="${i === cursor ? 'active' : ''}"><span>${p.contestId}${p.index} ${p.name}</span><b>${p.rating || '?'}</b></a>`));
+  mount($('#palette-results'), hits.length
+    ? hits.map((h, i) => html`<button type="button" data-hit="${i}" class="${i === cursor ? 'active' : ''}"><span>${h.name}</span><small>${h.hint}</small></button>`)
+    : html`<p class="quiet">No match</p>`);
 }
 
-function openPalette() {
-  search.value = '';
+function openCommand(text = '') {
+  input.value = text;
   cursor = 0;
-  paintPalette();
-  palette.showModal();
+  paint();
+  if (!palette.open) palette.showModal();
+  input.focus();
 }
 
-search.addEventListener('input', () => { cursor = 0; paintPalette(); });
-search.addEventListener('keydown', (e) => {
+function choose(i) {
+  const hit = hits[i];
+  if (!hit) return;
+  if (hit.fill) return openCommand(hit.fill);
+  palette.close();
+  hit.run();
+}
+
+input.addEventListener('input', () => { cursor = 0; paint(); });
+input.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     cursor = (cursor + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(1, hits.length);
-    paintPalette();
-  } else if (e.key === 'Enter' && hits[cursor]) {
+    paint();
+  } else if (e.key === 'Tab' && hits[cursor]) {
+    e.preventDefault();
+    input.value = hits[cursor].fill || hits[cursor].name;
+    paint();
+  } else if (e.key === 'Enter') {
     // Otherwise Enter can also activate whatever regains focus when the dialog closes.
     e.preventDefault();
-    palette.close();
-    location.hash = solveHref(hits[cursor]);
+    choose(cursor);
   }
 });
-palette.addEventListener('click', (e) => { if (e.target === palette || e.target.closest('a')) palette.close(); });
-$('#open-palette').addEventListener('click', openPalette);
+$('#palette-results').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-hit]');
+  if (row) choose(Number(row.dataset.hit));
+});
+for (const dialog of $$('dialog')) dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+addEventListener('ll-command', (e) => openCommand(e.detail));
+$('#open-palette').addEventListener('click', () => openCommand());
 
-document.addEventListener('keydown', (e) => {
-  const typing = e.target.matches('input, textarea, select');
-  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+/* ---------- Keys available everywhere ---------- */
+const help = $('#help');
+initKeys([
+  { key: '1', label: 'climb', hidden: true, run: go('#/') },
+  { key: '2', label: 'ladders', hidden: true, run: go('#/ladders') },
+  { key: '3', label: 'problems', hidden: true, run: go('#/problems') },
+  { key: '4', label: 'you', hidden: true, run: go('#/you') },
+  { key: ':', label: 'command', run: () => openCommand() },
+  { key: '?', label: 'all keys', run: () => help.showModal() },
+], () => openCommand());
+
+help.addEventListener('keydown', (e) => {
+  if (e.key === '?' || e.key === 'Enter') {
     e.preventDefault();
-    if (!palette.open) openPalette();
+    help.close();
   }
 });
 
@@ -114,6 +193,28 @@ document.addEventListener('click', (e) => {
   star.classList.toggle('on', on);
   star.setAttribute('aria-pressed', on);
 });
+
+/* ---------- Boot sequence, once per session; any key skips it ---------- */
+function boot() {
+  const screen = $('#boot');
+  let seen = false;
+  try {
+    seen = sessionStorage.getItem('ll:booted');
+    sessionStorage.setItem('ll:booted', '1');
+  } catch { /* storage disabled */ }
+  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) return screen.remove();
+  screen.hidden = false;
+  const done = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    removeEventListener('keydown', done, true);
+    screen.classList.add('off');
+    setTimeout(() => screen.remove(), 300);
+  };
+  addEventListener('keydown', done, true);
+  screen.addEventListener('click', () => done());
+  setTimeout(() => screen.isConnected && done(), 1500);
+}
 
 window.addEventListener('hashchange', navigate);
 window.addEventListener('ll-bridge-ready', () => { if (parse().route.nav === 'you') you.render(view); });
@@ -130,6 +231,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 subscribe(refresh);
+boot();
 chrome();
 navigate();
 // The profile goes first in the rate-limited queue; the catalog already has a local copy to show.

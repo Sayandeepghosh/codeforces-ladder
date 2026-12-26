@@ -103,12 +103,11 @@ export function highlight(code, lang) {
 }
 
 export function createEditor(root, { value, lang, onChange, onSubmit }) {
-  root.innerHTML = `<div class="ed-gutter" aria-hidden="true"></div><div class="ed-body"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Source code. Press Escape then Tab to leave the editor."></textarea></div>`;
+  root.innerHTML = `<div class="ed-gutter" aria-hidden="true"></div><div class="ed-body"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Source code. Press Escape to leave the editor."></textarea></div>`;
   const gutter = root.querySelector('.ed-gutter');
   const pre = root.querySelector('pre');
   const area = root.querySelector('textarea');
   let language = lang;
-  let escaped = false;
 
   const paint = () => {
     pre.innerHTML = `${highlight(area.value, language)}\n`;
@@ -131,11 +130,16 @@ export function createEditor(root, { value, lang, onChange, onSubmit }) {
   area.addEventListener('input', () => { paint(); onChange(area.value); });
   area.addEventListener('scroll', sync);
   area.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { escaped = true; return; }
+    // Escape hands the keyboard back to the page shortcuts.
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      area.blur();
+      return;
+    }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       onSubmit();
-    } else if (e.key === 'Tab' && !escaped) {
+    } else if (e.key === 'Tab') {
       e.preventDefault();
       const { selectionStart: a, selectionEnd: b, value: v } = area;
       const from = v.lastIndexOf('\n', a - 1) + 1;
@@ -154,11 +158,11 @@ export function createEditor(root, { value, lang, onChange, onSubmit }) {
       const indent = line.match(/^[ \t]*/)[0];
       insert(`\n${indent}${/[{:(\[]\s*$/.test(line) ? '    ' : ''}`);
     }
-    if (e.key !== 'Shift') escaped = false;
   });
   paint();
 
   return {
+    focus: () => area.focus(),
     get value() { return area.value; },
     set value(v) { area.value = v; paint(); onChange(v); },
     setLanguage(l) { language = l; paint(); },

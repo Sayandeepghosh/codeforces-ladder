@@ -1,39 +1,29 @@
-import { keyOf } from '../lib.js';
+import { VERDICTS, keyOf } from '../lib.js';
 import { pollSubmissions, state, statusOf } from '../state.js';
-import { $, confetti, copyText, html, mount, nf, options, problemUrl, ratingBadge, saveButton, solveHref, statusDot, submitUrl, toast } from '../ui.js';
+import { $, confetti, copyText, html, mount, nf, options, problemUrl, saveButton, statusDot, submitUrl, toast } from '../ui.js';
 import { load, remove, save } from '../store.js';
 import { bridgeReady, fetchStatement, stageSubmission } from '../bridge.js';
 import { renderStatement } from '../statement.js';
 import { LANGUAGES, createEditor, templateFor } from '../editor.js';
-import { VERDICTS } from './dashboard.js';
+import { onLadder } from './climb.js';
 
 let session = null; // the problem currently on screen
 
 export function leave() {
   if (!session) return;
-  clearInterval(session.clock);
   clearTimeout(session.poller);
   session = null;
-}
-
-function neighbours(problem, ladderId) {
-  const ladder = state.ladders.find((l) => l.id === ladderId);
-  if (!ladder) return {};
-  const i = ladder.keys.indexOf(problem.key);
-  if (i < 0) return {};
-  return { ladder, i, prev: state.byKey.get(ladder.keys[i - 1]), next: state.byKey.get(ladder.keys[i + 1]) };
 }
 
 function history() {
   const { problem } = session;
   const mine = state.submissions.filter((s) => keyOf(s.contestId, s.index) === problem.key).slice(0, 8);
-  if (!state.handle) return html`<div class="empty">Set your handle on the Home page to see verdicts here.</div>`;
-  if (!mine.length) return html`<div class="empty">No submissions for this problem yet.</div>`;
-  return html`<ul class="list subs">${mine.map((s) => html`<li>
-    ${statusDot(s.v === 'OK' ? 'solved' : 'attempted')}
+  if (!state.handle) return html`<p class="quiet">Add your handle to see verdicts here.</p>`;
+  if (!mine.length) return html`<p class="quiet">No attempts yet.</p>`;
+  return html`<ul class="lines">${mine.map((s) => html`<li>
     <span class="verdict ${s.v === 'OK' ? 'ok' : s.v === 'TESTING' ? '' : 'no'}">${VERDICTS[s.v] || s.v}${s.v !== 'OK' && s.v !== 'TESTING' && s.v !== 'COMPILATION_ERROR' ? ` on test ${s.passed + 1}` : ''}</span>
-    <small>${s.lang} · ${s.ms} ms · ${new Date(s.t * 1000).toLocaleString()}</small>
-    <a href="https://codeforces.com/contest/${s.contestId}/submission/${s.id}" target="_blank" rel="noopener">view ↗</a>
+    <span class="quiet">${s.lang}, ${s.ms} ms, ${new Date(s.t * 1000).toLocaleDateString()}</span>
+    <a href="https://codeforces.com/contest/${s.contestId}/submission/${s.id}" target="_blank" rel="noopener">View</a>
   </li>`)}</ul>`;
 }
 
@@ -63,11 +53,13 @@ function watch(since) {
       if (sub && sub.v !== 'TESTING') {
         const ok = sub.v === 'OK';
         panel.className = `live ${ok ? 'ok' : 'no'}`;
-        panel.textContent = ok ? `Accepted · ${sub.ms} ms` : `${VERDICTS[sub.v] || sub.v}${sub.v === 'COMPILATION_ERROR' ? '' : ` on test ${sub.passed + 1}`}`;
+        mount(panel, ok
+          ? html`Accepted in ${sub.ms} ms. ${onLadder(mine.problem.key) && html`<a href="#/">Climb to the next rung →</a>`}`
+          : html`${VERDICTS[sub.v] || sub.v}${sub.v === 'COMPILATION_ERROR' ? '' : ` on test ${sub.passed + 1}`}. You've got this.`);
         if (ok) confetti();
         return;
       }
-      if (sub) panel.textContent = `Testing… ${sub.passed} tests passed`;
+      if (sub) panel.textContent = `Testing, ${sub.passed} tests passed…`;
     } catch { /* transient API error: try again */ }
     if (++tries < 75) mine.poller = setTimeout(tick, 4000);
     else panel.textContent = 'Stopped watching. Press "Check verdict" to look again.';
@@ -86,15 +78,15 @@ async function loadStatement(el) {
 
   const fallback = (message) => mount(box, html`<div class="no-statement">
     <p>${message}</p>
-    <button class="btn primary" data-side>Open statement side by side</button>
-    <a class="btn" href="#/setup">Get inline statements</a>
+    <button class="btn" data-side>Open it beside this window</button>
+    <a href="#/you">Show statements here instead</a>
   </div>`);
 
   // The helper announces itself a moment after the page loads.
   if (!bridgeReady()) await new Promise((r) => setTimeout(r, 400));
   if (session !== mine) return;
-  if (!bridgeReady()) return fallback('Codeforces does not let other sites embed statements. Install the helper once and they appear right here.');
-  mount(box, html`<div class="skeleton tall"></div>`);
+  if (!bridgeReady()) return fallback("Codeforces doesn't let other sites show its statements.");
+  mount(box, html`<p class="quiet">Fetching the statement…</p>`);
   try {
     const markup = await fetchStatement(problem.contestId, problem.index);
     if (session !== mine) return;
@@ -115,11 +107,12 @@ export function render(el, [contestId, index], query) {
   const problem = state.byKey.get(key);
   if (!problem) {
     return mount(el, state.problems.length
-      ? html`<div class="card empty">Problem ${key} is not in the public problemset. <a href="#/problems">Browse problems</a></div>`
-      : html`<div class="skeleton tall"></div>`);
+      ? html`<p class="lead">Problem ${key} isn't in the public problemset. <a href="#/problems">Browse problems</a></p>`
+      : html`<p class="lead">Loading…</p>`);
   }
-  const ladderId = query.get('ladder');
-  const { ladder, i, prev, next } = neighbours(problem, ladderId);
+  const ladder = state.ladders.find((l) => l.id === query.get('ladder'));
+  const [backHref, backText] = ladder ? [`#/ladder/${ladder.id}`, `${ladder.title} ladder`]
+    : onLadder(key) ? ['#/', 'Your ladder'] : ['#/problems', 'Problems'];
   let lang = load('lang', 'cpp23');
   if (!LANGUAGES[lang]) lang = 'cpp23';
   const draftKey = () => `draft:${problem.key}:${lang}`;
@@ -127,50 +120,46 @@ export function render(el, [contestId, index], query) {
 
   mount(el, html`
     <header class="solve-head">
-      <div>
-        <a class="back" href="${ladder ? `#/ladder/${ladder.id}` : '#/problems'}">← ${ladder ? `${ladder.title} ladder · ${i + 1}/${ladder.keys.length}` : 'Problemset'}</a>
-        <h1><span id="status">${statusDot(statusOf(problem.key))}</span> ${problem.contestId}${problem.index}. ${problem.name}</h1>
-        <div class="meta">${ratingBadge(problem.rating)} <span class="muted">${nf.format(problem.solvedCount)} solved</span>
-          <details class="spoiler"><summary>Show topics</summary>${problem.tags.map((t) => html`<span class="chip">${t}</span>`)}</details></div>
-      </div>
-      <div class="head-actions">
-        <button class="btn" id="timer" title="Start or pause the timer">⏱ 00:00</button>
+      <a class="back" href="${backHref}">← ${backText}</a>
+      <h1 class="display">${problem.name}</h1>
+      <div class="facts">
+        <span id="status">${statusDot(statusOf(problem.key))}</span>
+        <span>${problem.contestId}${problem.index}</span>
+        <span>Rated ${problem.rating || '?'}</span>
+        <span>${nf.format(problem.solvedCount)} solved</span>
+        <details class="spoiler"><summary>Topics</summary>${problem.tags.join(', ') || 'none listed'}</details>
         ${saveButton(problem.key)}
-        ${prev && html`<a class="btn" href="${solveHref(prev, ladderId)}">‹ Prev</a>`}
-        ${next && html`<a class="btn" href="${solveHref(next, ladderId)}">Next ›</a>`}
-        <button class="btn primary" data-surprise="0">Skip ⚡</button>
+        <a href="${problemUrl(problem)}" target="_blank" rel="noopener">Open on Codeforces</a>
       </div>
     </header>
     <div class="workbench">
-      <section class="card pane">
-        <div class="pane-head"><h2>Statement</h2>
-          <div><button class="chip" data-side>Side by side</button> <a class="chip" href="${problemUrl(problem)}" target="_blank" rel="noopener">Codeforces ↗</a></div></div>
-        <div id="statement" class="statement"></div>
-      </section>
-      <section class="card pane">
+      <section class="pane"><div id="statement" class="statement"></div></section>
+      <section class="pane">
         <div class="pane-head">
           <select id="lang" aria-label="Language">${options(Object.entries(LANGUAGES), lang)}</select>
-          <div>
-            <button class="chip" id="reset" title="Replace the code with your template">Reset</button>
-            <button class="chip" id="set-template" title="Use the current code as the template for this language">Save as template</button>
-            <button class="chip" id="copy">Copy</button>
+          <div class="tools">
+            <button class="link" id="copy">Copy</button>
+            <button class="link" id="reset" title="Replace the code with your template">Reset</button>
+            <button class="link" id="set-template" title="Start every new problem from this code">Save as template</button>
           </div>
         </div>
         <div id="editor" class="editor"></div>
         <div class="submit-bar">
-          <span class="muted">Ctrl + Enter</span>
-          <button class="btn" id="check">Check verdict</button>
-          <button class="btn primary" id="submit">Submit to Codeforces →</button>
+          <span class="quiet">Ctrl + Enter</span>
+          <button class="link" id="check">Check verdict</button>
+          <button class="btn" id="submit">Submit</button>
         </div>
         <div id="live" class="live" role="status" hidden></div>
       </section>
     </div>
-    <div class="grid two">
-      <section class="card"><h2>Your submissions</h2><div id="history"></div></section>
-      <section class="card"><h2>Notes</h2><textarea id="notes" rows="5" placeholder="Key idea, mistakes, things to revisit…">${load(`note:${problem.key}`, '')}</textarea></section>
-    </div>`);
+    <details class="fold"><summary>Notes and past attempts</summary>
+      <div class="columns">
+        <section><h2>Notes</h2><textarea id="notes" rows="5" placeholder="The idea, the mistake, what to remember">${load(`note:${problem.key}`, '')}</textarea></section>
+        <section><h2>Attempts</h2><div id="history"></div></section>
+      </div>
+    </details>`);
 
-  session = { problem, seconds: load(`time:${problem.key}`, 0), clock: 0, poller: 0 };
+  session = { problem, poller: 0 };
   mount($('#history', el), history());
 
   const editor = createEditor($('#editor', el), {
@@ -193,7 +182,7 @@ export function render(el, [contestId, index], query) {
     const tab = window.open('about:blank', '_blank');
     try {
       await staged;
-      if (helper) toast('Code is filled in on Codeforces. Press Submit there.');
+      if (helper) toast('Your code is filled in on Codeforces. Press Submit there.');
       else toast((await copied) ? 'Code copied. Paste it on Codeforces and press Submit.' : 'Copy your code, then paste it on Codeforces.');
     } catch (error) {
       toast(`${error.message}. Paste your code manually.`, 'bad');
@@ -206,7 +195,7 @@ export function render(el, [contestId, index], query) {
   }
 
   $('#submit', el).addEventListener('click', submit);
-  $('#check', el).addEventListener('click', () => (state.handle ? watch(null) : toast('Set your handle on the Home page first')));
+  $('#check', el).addEventListener('click', () => (state.handle ? watch(null) : toast('Add your handle first')));
   $('#copy', el).addEventListener('click', async () => toast((await copyText(editor.value)) ? 'Copied' : 'Could not copy'));
   $('#reset', el).addEventListener('click', () => {
     if (confirm('Replace your code with the template?')) editor.value = template();
@@ -222,27 +211,6 @@ export function render(el, [contestId, index], query) {
     editor.value = load(draftKey(), template());
   });
   $('#notes', el).addEventListener('input', (e) => save(`note:${problem.key}`, e.target.value));
-
-  const timer = $('#timer', el);
-  const paintTimer = () => {
-    const s = session.seconds;
-    const two = (n) => String(n).padStart(2, '0');
-    timer.textContent = `${session.clock ? '⏸' : '⏱'} ${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
-  };
-  timer.addEventListener('click', () => {
-    if (session.clock) {
-      clearInterval(session.clock);
-      session.clock = 0;
-    } else {
-      session.clock = setInterval(() => {
-        save(`time:${problem.key}`, ++session.seconds);
-        paintTimer();
-      }, 1000);
-    }
-    paintTimer();
-  });
-  paintTimer();
-
   el.querySelector('.workbench').addEventListener('click', (e) => {
     if (!e.target.closest('[data-side]')) return;
     const width = Math.round(screen.availWidth / 2);

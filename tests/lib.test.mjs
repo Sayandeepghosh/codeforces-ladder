@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLadders, compactProblems, compactSubmissions, dailyProblem, expandProblems, filterProblems,
-  progressOf, rankOf, sortProblems, statsOf, targetRating,
+  buildLadders, buildPlan, compactProblems, compactSubmissions, expandProblems, filterProblems,
+  goalsFor, progressOf, rankOf, sortProblems, statsOf, swapRung, targetRating,
 } from '../js/lib.js';
 
 const problem = (contestId, index, rating, solvedCount, tags = [], name = `P${contestId}${index}`) =>
@@ -11,6 +11,12 @@ const problem = (contestId, index, rating, solvedCount, tags = [], name = `P${co
 const list = [problem(1, 'A', 800, 50, ['math']), problem(2, 'B', 1500, 10, ['dp', 'math']), problem(3, 'C', 0, 99), problem(4, 'A', 1200, 70, ['dp'])];
 const ids = (l) => l.map((p) => p.contestId);
 const ctx = { statusOf: (k) => (k === '1/A' ? 'solved' : k === '2/B' ? 'attempted' : 'todo'), isSaved: (k) => k === '4/A' };
+
+// Ten problems at every rating from 800 to 3500.
+const catalog = [];
+for (let r = 800; r <= 3500; r += 100) for (let i = 0; i < 10; i++) catalog.push(problem(r * 10 + i, 'A', r, 100 - i));
+const byKey = new Map(catalog.map((p) => [p.key, p]));
+const ratings = (plan) => plan.keys.map((k) => byKey.get(k).rating);
 
 test('compact and expand round-trip', () => {
   const packed = compactProblems({
@@ -71,14 +77,34 @@ test('stats count each problem once and compute the streak', () => {
   assert.equal(statsOf(subs, new Date(2026, 2, 13)).streak, 0);
 });
 
-test('rank, target rating and daily pick', () => {
+test('ranks, targets and goals', () => {
   assert.equal(rankOf(1199).name, 'Newbie');
   assert.equal(rankOf(1900).name, 'Candidate Master');
   assert.equal(rankOf(0).name, 'Unrated');
-  assert.equal(targetRating(undefined), 800);
   assert.equal(targetRating(1437), 1500);
-  assert.equal(targetRating(4000), 3400);
-  const pool = Array.from({ length: 30 }, (_, i) => problem(i + 1, 'A', 1500, i));
-  assert.equal(dailyProblem(pool, 'Abc', '2026-03-09', 1500).key, dailyProblem(pool, 'abc', '2026-03-09', 1500).key);
-  assert.equal(dailyProblem([], 'abc', '2026-03-09', 1500), null);
+  assert.equal(goalsFor(0)[0][0], 1200);
+  assert.equal(goalsFor(1400)[0][0], 1600);
+  assert.deepEqual(goalsFor(3400), [[4000, 'the top']]);
+});
+
+test('a personal ladder climbs from your rating to past the goal, skipping solved problems', () => {
+  const solved = new Set(catalog.filter((p) => p.rating === 1200).slice(0, 3).map((p) => p.key));
+  const plan = buildPlan(catalog, solved, 1234, 1400);
+  assert.equal(plan.keys.length, 25);
+  assert.deepEqual([...new Set(ratings(plan))], [1200, 1300, 1400, 1500, 1600]);
+  assert.equal(new Set(plan.keys).size, 25);
+  assert.ok(plan.keys.every((k) => !solved.has(k)));
+  assert.equal(ratings(buildPlan(catalog, new Set(), 0, 1200))[0], 800);
+  assert.equal(ratings(buildPlan(catalog, new Set(), 3600, 4000)).at(-1), 3500);
+});
+
+test('swapping a rung goes easier or harder and never repeats', () => {
+  const plan = buildPlan(catalog, new Set(), 1200, 1400);
+  const current = byKey.get(plan.keys[0]);
+  const easier = swapRung(plan, 0, current, catalog, new Set(), -100);
+  assert.equal(byKey.get(easier.keys[0]).rating, 1100);
+  assert.deepEqual(easier.skipped, [current.key]);
+  const same = swapRung(plan, 0, current, catalog, new Set(), 0);
+  assert.ok(!plan.keys.includes(same.keys[0]));
+  assert.deepEqual(same.keys.slice(1), plan.keys.slice(1));
 });

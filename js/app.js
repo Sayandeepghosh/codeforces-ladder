@@ -6,9 +6,10 @@ import * as ladders from './views/ladders.js';
 import * as problems from './views/problems.js';
 import * as solve from './views/solve.js';
 import * as setup from './views/setup.js';
+import { initFx, moveInk, navigated, rendered } from './fx.js';
 
 const ROUTES = {
-  '': { nav: 'home', render: dashboard.render },
+  '': { nav: 'home', render: dashboard.render, update: dashboard.update },
   ladders: { nav: 'ladders', render: ladders.renderList },
   ladder: { nav: 'ladders', render: ladders.renderDetail },
   problems: { nav: 'problems', render: problems.render, update: problems.update },
@@ -30,29 +31,31 @@ function chrome() {
   mount($('#me'), state.user
     ? html`<span style="color:${rank.color}">${state.user.handle}</span> ${ratingBadge(state.user.rating)}`
     : html`<span>Set handle</span>`);
+  moveInk();
 }
 
 function navigate() {
   const { route, args, query } = parse();
   solve.leave();
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
-  view.classList.remove('enter');
-  void view.offsetWidth; // restart the entry animation
-  view.classList.add('enter');
+  navigated(view);
   route.render(view, args, query);
   window.scrollTo(0, 0);
+  rendered(view);
 }
 
 // Data arriving in the background refreshes the current screen in place.
 let lastError = '';
-function refresh() {
+function refresh(kind) {
   chrome();
+  if (kind !== 'data') return;
   if (state.error && state.error !== lastError) toast(state.error, 'bad');
   lastError = state.error;
   const { route, args, query } = parse();
   // Do not rebuild a form while someone is typing into it.
   if (!route.update && view.contains(document.activeElement) && document.activeElement.matches('input, textarea')) return;
   (route.update || route.render)(view, args, query);
+  rendered(view);
 }
 
 /* ---------- Command palette ---------- */
@@ -120,21 +123,13 @@ $('#refresh').addEventListener('click', () => {
   loadCatalog(true);
 });
 
-// Cards light up under the pointer.
-document.addEventListener('pointermove', (e) => {
-  const card = e.target.closest?.('.card');
-  if (!card) return;
-  const box = card.getBoundingClientRect();
-  card.style.setProperty('--mx', `${e.clientX - box.left}px`);
-  card.style.setProperty('--my', `${e.clientY - box.top}px`);
-}, { passive: true });
-
 window.addEventListener('hashchange', navigate);
 window.addEventListener('ll-bridge-ready', () => { if (location.hash.startsWith('#/setup')) setup.render(view); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.handle && !state.busy) loadUser(); });
 
 subscribe(refresh);
+initFx();
 chrome();
 navigate();
-loadUser();
-loadCatalog();
+// The profile goes first in the rate-limited queue; the catalog already has a local copy to show.
+loadCatalog(false, loadUser());

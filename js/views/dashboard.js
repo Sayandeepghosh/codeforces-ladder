@@ -24,6 +24,7 @@ const countdown = (start) => {
 
 function onboarding() {
   return html`<section class="hero welcome">
+    <div class="climb" aria-hidden="true">${[0, 1, 2, 3, 4].map((n) => html`<i style="--n:${n}"></i>`)}<b></b></div>
     <h1>Stop hunting for problems.<br><em>Just solve the next one.</em></h1>
     <p>Enter your Codeforces handle to get ladders, progress and picks at your level. Only public data is read; no password needed.</p>
     <form id="handle-form" class="handle-form">
@@ -41,7 +42,7 @@ function profile(user, stats) {
   const avatar = String(user.titlePhoto || user.avatar || '').replace(/^\/\//, 'https://');
   const tile = (label, value, extra) => html`<div class="card stat"><span>${label}</span><strong data-count="${value}">${nf.format(value)}</strong><small>${extra}</small></div>`;
   return html`<section class="hero card" style="--rank:${rank.color}">
-    <img class="avatar" src="${avatar}" alt="">
+    <span class="avatar-ring"><img class="avatar" src="${avatar}" alt=""></span>
     <div class="who">
       <span class="rank">${rank.name}</span>
       <h1><a href="https://codeforces.com/profile/${encodeURIComponent(user.handle)}" target="_blank" rel="noopener">${user.handle}</a></h1>
@@ -60,6 +61,12 @@ function profile(user, stats) {
     ${tile('Day streak', stats.streak, stats.streak ? 'keep it alive' : 'solve one today')}
     ${tile('Contests', state.ratingHistory.length, 'rated')}
   </section>`;
+}
+
+/** Catalog data arriving must not rebuild the welcome screen mid-animation or mid-typing. */
+export function update(el) {
+  if (!state.handle && $('#handle-form', el)) return;
+  render(el);
 }
 
 export function render(el) {

@@ -96,6 +96,13 @@ export function filterProblems(list, filters, ctx) {
   });
 }
 
+export function compactContests(all) {
+  return {
+    list: all.filter((c) => c.phase === 'FINISHED').map((c) => [c.id, c.name]),
+    upcoming: all.filter((c) => c.phase === 'BEFORE').map((c) => ({ id: c.id, name: c.name, start: c.startTimeSeconds, duration: c.durationSeconds })),
+  };
+}
+
 const LADDER_SIZE = 100;
 const top = (list, n = LADDER_SIZE) => sortProblems(list, 'popular').slice(0, n);
 

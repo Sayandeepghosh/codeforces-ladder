@@ -47,6 +47,18 @@ function copy(source, target) {
 // Codeforces marks TeX as $$$inline$$$ and $$$$$$display$$$$$$.
 const TEX = /(\$\$\$\$\$\$[\s\S]+?\$\$\$\$\$\$|\$\$\$[\s\S]+?\$\$\$)/;
 
+let katexReady;
+
+function loadKatex() {
+  katexReady ??= new Promise((resolve) => {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/katex/katex.min.css' });
+    const script = Object.assign(document.createElement('script'), { src: 'vendor/katex/katex.min.js', onload: resolve });
+    script.onerror = () => { katexReady = undefined; resolve(); };
+    document.head.append(css, script);
+  });
+  return katexReady;
+}
+
 function renderMath(root) {
   if (!window.katex) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -90,6 +102,6 @@ export function renderStatement(container, markup) {
   const fragment = document.createDocumentFragment();
   copy(parsed.body, fragment);
   container.replaceChildren(fragment);
-  renderMath(container);
   addCopyButtons(container);
+  if (markup.includes('$$$')) loadKatex().then(() => renderMath(container));
 }

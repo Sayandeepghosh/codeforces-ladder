@@ -52,7 +52,7 @@ export function heatmap(activity, now = new Date()) {
     if (d > now) break;
     const n = activity.get(dayKey(d)) || 0;
     const level = n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : 4;
-    cells.push(html`<i class="l${level}" title="${dayKey(d)}: ${n} accepted"></i>`);
+    cells.push(html`<i class="l${level}" style="--col:${Math.floor(i / 7)}" title="${dayKey(d)}: ${n} accepted"></i>`);
   }
   return html`<div class="heat-scroll"><div class="heat">${cells}</div></div>`;
 }
@@ -60,8 +60,8 @@ export function heatmap(activity, now = new Date()) {
 export function ratingBars(ratings) {
   if (!ratings.length) return html`<div class="empty">Solve a rated problem to fill this in.</div>`;
   const max = Math.max(...ratings.map(([, n]) => n));
-  return html`<div class="bars">${ratings.map(([r, n]) => html`
-    <a class="bar" href="#/problems?min=${r}&max=${r}&status=solved" title="${n} solved at ${r}">
+  return html`<div class="bars">${ratings.map(([r, n], i) => html`
+    <a class="bar" style="--i:${i}" href="#/problems?min=${r}&max=${r}&status=solved" title="${n} solved at ${r}">
       <b>${n}</b><i style="height:${(n / max) * 100}%;--c:${rankOf(r).color}"></i><span>${r}</span>
     </a>`)}</div>`;
 }

@@ -100,6 +100,24 @@ test('a personal ladder climbs from your rating to past the goal, skipping solve
   assert.equal(ratings(buildPlan(catalog, new Set(), 3600, 4000)).at(-1), 3500);
 });
 
+test('a sparse ladder uses nearby ratings without recycling excluded problems', () => {
+  const pool = [
+    problem(1, 'A', 800, 80), problem(2, 'A', 800, 70),
+    problem(3, 'A', 800, 60, ['*special']), problem(4, 'A', 900, 50),
+  ];
+  const plan = buildPlan(pool, new Set(['1/A']), 800, 1000, () => 0, ['2/A'], ['dp']);
+  assert.deepEqual(plan.keys, ['4/A']);
+});
+
+test('a swap with no eligible replacement preserves the current rung and history', () => {
+  const pool = [problem(1, 'A', 800, 50), problem(2, 'A', 900, 40), problem(3, 'A', 900, 30)];
+  const plan = { goal: 1000, keys: ['1/A'], skipped: ['2/A'], focus: [] };
+  const before = structuredClone(plan);
+  const result = swapRung(plan, 0, pool[0], pool, new Set(['3/A']), 100, () => 0);
+  assert.deepEqual(result, before);
+  assert.deepEqual(plan, before);
+});
+
 test('swapping a rung goes easier or harder and never repeats', () => {
   const plan = buildPlan(catalog, new Set(), 1200, 1400);
   const current = byKey.get(plan.keys[0]);

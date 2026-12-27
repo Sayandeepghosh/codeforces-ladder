@@ -14,7 +14,21 @@ A keyboard-driven Codeforces trainer with a little climbing robot, UNIT-01. The 
 
 ## Keys
 
-`1`-`5` switch screens, `:` or `Ctrl K` opens the command line, `?` lists every key, `J`/`K` move through lists. The bar at the bottom shows what works on the current screen.
+Press `5` to open [Learn](https://sayandeepghosh.github.io/codeforces-ladder/#/learn), then `r` to try the recommended lesson.
+Step through an animation with the arrow keys and press `n` to try a different input.
+
+| Where | Keys | Action |
+| --- | --- | --- |
+| Navigation | `1` / `2` / `3` / `4` / `5` | Climb / Ladders / Problems / You / Learn |
+| Navigation | `:` or `Ctrl+K` (`Cmd+K` on Mac) | Open the command line |
+| Navigation | `?` | Show shortcuts |
+| Lists | `j` / `k` or `↓` / `↑` | Move down / up |
+| Lesson animation | `←` / `→` / `Space` | Step back / step forward / play |
+| Lesson | `[` / `]` / `Esc` | Previous lesson / next lesson / all lessons |
+| Lesson | `y` | Copy the C++ code |
+
+If a text field has focus, press `Esc` to leave it before using single-key shortcuts.
+On touch screens, tap the actions along the bottom of the screen.
 
 ## Submitting and statements
 

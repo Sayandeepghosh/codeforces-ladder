@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/lib.test.mjs",
-    "snapshot": "node tools/snapshot.mjs"
+    "snapshot": "node tools/snapshot.mjs",
+    "check:snippets": "node tools/check-snippets.mjs"
   }
 }

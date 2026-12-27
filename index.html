@@ -30,6 +30,11 @@
   <link rel="modulepreload" href="js/views/problems.js">
   <link rel="modulepreload" href="js/views/solve.js">
   <link rel="modulepreload" href="js/views/you.js">
+  <link rel="modulepreload" href="js/views/learn.js">
+  <link rel="modulepreload" href="js/viz.js">
+  <link rel="modulepreload" href="js/lessons/index.js">
+  <link rel="modulepreload" href="js/lessons/basics.js">
+  <link rel="modulepreload" href="js/lessons/advanced.js">
 </head>
 <body>
   <canvas id="circuit" aria-hidden="true"></canvas>
@@ -51,6 +56,7 @@
       <a data-nav="ladders" href="#/ladders"><kbd data-cap="2">2</kbd>ladders</a>
       <a data-nav="problems" href="#/problems"><kbd data-cap="3">3</kbd>problems</a>
       <a data-nav="you" href="#/you"><kbd data-cap="4">4</kbd>you</a>
+      <a data-nav="learn" href="#/learn"><kbd data-cap="5">5</kbd>learn</a>
     </nav>
     <div class="actions">
       <button id="open-palette"><kbd data-cap=":">:</kbd>command</button>
@@ -73,12 +79,13 @@
   <dialog id="help">
     <h2>Every key</h2>
     <dl>
-      <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt><dd>climb, ladders, problems, you</dd></div>
+      <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></dt><dd>climb, ladders, problems, you, learn</dd></div>
       <div><dt><kbd>:</kbd> <kbd>Ctrl K</kbd></dt><dd>command line: jump anywhere</dd></div>
       <div><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>move through a list, <kbd>⏎</kbd> opens</dd></div>
       <div><dt><kbd>Tab</kbd></dt><dd>move between links and buttons</dd></div>
       <div><dt>Climb</dt><dd><kbd>⏎</kbd> solve <kbd>H</kbd> harder than you like <kbd>E</kbd> too easy <kbd>N</kbd> another <kbd>C</kbd> check <kbd>T</kbd> topics <kbd>G</kbd> goal</dd></div>
       <div><dt>Solve</dt><dd><kbd>I</kbd> write <kbd>esc</kbd> stop writing <kbd>S</kbd> submit <kbd>L</kbd> language <kbd>V</kbd> verdict <kbd>O</kbd> statement</dd></div>
+      <div><dt>Lesson</dt><dd><kbd>←</kbd> <kbd>→</kbd> step <kbd>space</kbd> play <kbd>N</kbd> new input <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> answer <kbd>Y</kbd> copy <kbd>[</kbd> <kbd>]</kbd> lesson</dd></div>
       <div><dt>Problems</dt><dd><kbd>/</kbd> search <kbd>←</kbd> <kbd>→</kbd> rating <kbd>S</kbd> sort <kbd>F</kbd> status <kbd>T</kbd> topic <kbd>[</kbd> <kbd>]</kbd> page</dd></div>
     </dl>
     <p class="quiet">Press Enter or Esc to close.</p>

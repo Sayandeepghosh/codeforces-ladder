@@ -4,6 +4,8 @@ import {
   buildLadders, buildPlan, compactProblems, compactSubmissions, expandProblems, filterProblems,
   goalsFor, progressOf, rankOf, sortProblems, statsOf, swapRung, targetRating, topicProfile, weakSpots,
 } from '../js/lib.js';
+import { LESSONS } from '../js/lessons/index.js';
+import { VIZ } from '../js/viz.js';
 
 const problem = (contestId, index, rating, solvedCount, tags = [], name = `P${contestId}${index}`) =>
   ({ key: `${contestId}/${index}`, contestId, index, name, rating, solvedCount, tags });
@@ -120,4 +122,27 @@ test('weak topics are found from history and drilled on the ladder', () => {
   const tags = plan.keys.slice(0, 5).map((k) => tagged.find((p) => p.key === k).tags[0]);
   assert.equal(tags[1], 'dp');
   assert.equal(tags[3], 'dp');
+});
+
+test('every lesson is complete and every animation runs', () => {
+  const ids = new Set();
+  for (const l of LESSONS) {
+    assert.ok(!ids.has(l.id), `duplicate ${l.id}`);
+    ids.add(l.id);
+    assert.ok(l.title && l.hook && l.text.length && l.code && l.cost && l.trap, l.id);
+    assert.equal(l.practice.length, 3, l.id);
+    for (const [q, choices, correct, why] of l.quiz) assert.ok(q && why && choices.length === 3 && correct >= 0 && correct < 3, l.id);
+    if (l.viz) assert.ok(VIZ[l.viz], `missing animation ${l.viz}`);
+  }
+  for (const [name, make] of Object.entries(VIZ)) {
+    for (let seed = 1; seed <= 200; seed++) {
+      let s = seed;
+      const frames = make(() => ((s = (s * 48271) % 2147483647) / 2147483647));
+      assert.ok(frames.length > 1 && frames.length < 120, `${name} seed ${seed}: ${frames.length} frames`);
+      for (const f of frames) {
+        assert.ok(f.note && !/undefined|NaN/.test(JSON.stringify(f)), `${name} seed ${seed}: ${JSON.stringify(f).slice(0, 200)}`);
+        assert.ok(f.rows || f.graph, name);
+      }
+    }
+  }
 });

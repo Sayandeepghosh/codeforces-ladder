@@ -8,6 +8,7 @@ import * as ladders from './views/ladders.js';
 import * as problems from './views/problems.js';
 import * as solve from './views/solve.js';
 import * as you from './views/you.js';
+import * as learn from './views/learn.js';
 
 const ROUTES = {
   '': { nav: 'climb', render: climb.render },
@@ -16,6 +17,11 @@ const ROUTES = {
   problems: { nav: 'problems', render: problems.render, update: problems.update },
   solve: { nav: '', render: solve.render, update: solve.update },
   you: { nav: 'you', render: you.render },
+  learn: {
+    nav: 'learn',
+    render: (el, args) => (args[0] ? learn.renderLesson(el, args) : learn.renderList(el)),
+    update: (el, args) => (args[0] ? learn.update(el, args) : learn.renderList(el)),
+  },
   setup: { nav: 'you', render: you.render },
 };
 
@@ -38,6 +44,7 @@ function chrome() {
 function navigate() {
   const { route, args, query } = parse();
   solve.leave();
+  learn.leave();
   climb.reset();
   setKeys([]);
   delete view.dataset.sig;
@@ -93,6 +100,7 @@ function suggestions(text) {
     { name: 'ladders', hint: 'fixed problem sets', run: go('#/ladders') },
     { name: 'problems', hint: 'search everything', run: go('#/problems') },
     { name: 'you', hint: 'stats and settings', run: go('#/you') },
+    { name: 'learn', hint: 'tutorials', run: go('#/learn') },
     { name: 'goal', hint: 'goal 1600', fill: 'goal ' },
     { name: 'tag', hint: 'filter by topic', fill: 'tag ' },
     { name: 'rating', hint: 'rating 1200 1500', fill: 'rating ' },
@@ -174,6 +182,7 @@ initKeys([
   { key: '2', label: 'ladders', hidden: true, run: go('#/ladders') },
   { key: '3', label: 'problems', hidden: true, run: go('#/problems') },
   { key: '4', label: 'you', hidden: true, run: go('#/you') },
+  { key: '5', label: 'learn', hidden: true, run: go('#/learn') },
   { key: ':', label: 'command', run: () => openCommand() },
   { key: '?', label: 'all keys', run: () => help.showModal() },
 ], () => openCommand());

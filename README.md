@@ -9,11 +9,12 @@ A keyboard-driven Codeforces trainer with a little climbing robot, UNIT-01. The 
 - **Climb:** one problem at a time on a ladder to your next rank. Two rungs in every five drill your weakest topics.
 - **Ladders** and **Problems:** fixed sets, plus search, filters and sorting
 - **You:** skill radar, rating graph, activity and attempts
+- **Learn:** 34 original lessons from Newbie to Grandmaster with step-by-step animations, quizzes, tested C++ and practice problems
 - Code editor with drafts, templates, notes and live verdicts
 
 ## Keys
 
-`1`-`4` switch screens, `:` or `Ctrl K` opens the command line, `?` lists every key, `J`/`K` move through lists. The bar at the bottom shows what works on the current screen.
+`1`-`5` switch screens, `:` or `Ctrl K` opens the command line, `?` lists every key, `J`/`K` move through lists. The bar at the bottom shows what works on the current screen.
 
 ## Submitting and statements
 

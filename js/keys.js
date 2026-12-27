@@ -2,7 +2,7 @@
 import { $, $$, html, mount } from './ui.js';
 import { surge } from './circuit.js';
 
-const NAMES = { Enter: '⏎', Escape: 'esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
+const NAMES = { Enter: '⏎', Escape: 'esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ' ': 'space' };
 export const keyName = (key) => NAMES[key] || key.toUpperCase();
 export const cap = (key) => html`<kbd data-cap="${key}">${keyName(key)}</kbd>`;
 
@@ -69,7 +69,7 @@ export function initKeys(bindings, onCommand) {
     const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
     if (step && move(step)) return e.preventDefault();
     // A focused link or button handles its own Enter.
-    if (e.key === 'Enter' && e.target.closest('a, button, summary')) return;
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('a, button, summary')) return;
     if (run(e.key)) e.preventDefault();
   });
 

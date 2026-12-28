@@ -1,8 +1,22 @@
-# LazyLadder
+# LazyLadder · Codeforces practice
 
-You type. I climb.
+**[Start a ladder](https://sayandeepghosh.github.io/codeforces-ladder/) · [Browse 34 interactive lessons](https://sayandeepghosh.github.io/codeforces-ladder/#/learn) · [Try binary search](https://sayandeepghosh.github.io/codeforces-ladder/#/learn/binary)**
 
-**Live:** https://sayandeepghosh.github.io/codeforces-ladder/
+What should you solve next? Enter your Codeforces handle and LazyLadder builds a path toward your next rank. Two out of every five problems target your weakest topics. You can also explore the lessons without a handle.
+
+## Try a lesson
+
+Pick a topic, step through the animation with the arrow keys, then try the two quiz questions. Each lesson includes C++ code and a **Now solve** section with practice problems.
+
+| Lesson | What to look for | Practice ratings |
+| --- | --- | --- |
+| [Prefix sums](https://sayandeepghosh.github.io/codeforces-ladder/#/learn/prefix) | Which two prefix totals give you the sum of a range? | 800–1200 |
+| [Binary search](https://sayandeepghosh.github.io/codeforces-ladder/#/learn/binary) | When the middle value equals the target, why keep looking left? | 1000–1400 |
+| [Dijkstra’s algorithm](https://sayandeepghosh.github.io/codeforces-ladder/#/learn/dijkstra) | Can a longer route with more edges cost less? | 1600–2100 |
+
+If a lesson helped you solve a problem, [star LazyLadder](https://github.com/Sayandeepghosh/codeforces-ladder) to find it again or [suggest a lesson](https://github.com/Sayandeepghosh/codeforces-ladder/issues/new?title=Lesson%20idea%3A%20).
+
+## Inside the trainer
 
 A keyboard-driven Codeforces trainer with a little climbing robot, UNIT-01. The robot follows simple rules; it is not an AI model.
 

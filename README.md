@@ -57,6 +57,14 @@ Without the helper, the site copies your code and opens the submit page.
 No server, no API key, no password. The site reads the public Codeforces API from your browser. Your handle, drafts, notes and saved
 problems stay in `localStorage`.
 
+### Where did my draft go?
+
+If you can still see your code, copy it to a file before reloading or switching languages.
+
+- Open the same problem and select the language you were using. Each language has its own draft for that problem. Notes are shared across languages.
+- Use the same browser profile and site address. The hosted trainer and a local development server have separate storage.
+- If the browser blocks storage or runs out of space, the editor can still accept changes that won't survive a reload.
+
 ## Develop
 
 Plain HTML, CSS and ES modules with no build step.
